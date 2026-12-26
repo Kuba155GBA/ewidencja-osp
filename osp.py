@@ -401,8 +401,9 @@ def podpowiedz_kolejny_numer(df: pd.DataFrame) -> str:
     if df.empty or "nr_wyjazdu" not in df.columns:
         return f"1/{biezacy_rok}"
     max_nr = 0
-    for val in df["nr_wyjazdu"].dropna().astype(str):
-        m = re.match(r"^\s*(\d+)\s*/\s*(\d{4})\s*$", val)
+    for val in df["nr_wyjazdu"].dropna():
+        czysty = czysc_nr_wyjazdu(val)
+        m = re.match(r"^\s*(\d+)\s*/\s*(\d{4})\s*$", czysty)
         if m:
             nr, rok = int(m.group(1)), int(m.group(2))
             if rok == biezacy_rok and nr > max_nr:
@@ -497,7 +498,7 @@ if wybrana_sekcja == "➕ Nowy wyjazd":
     with st.container(border=True):
         col1, col2 = st.columns(2)
         with col1:
-            nr_wyjazdu = st.text_input("Numer wyjazdu", value=sugerowany_nr, key="nowy_nr")
+            nr_wyjazdu = st.text_input("Numer wyjazdu", value=sugerowany_nr, key=f"nowy_nr_{sugerowany_nr}")
             data_wyjazdu = st.date_input("Data", value=date.today(), key="nowy_data")
         with col2:
             miejscowosc = st.text_input("Miejscowość", key="nowy_miejsc")
