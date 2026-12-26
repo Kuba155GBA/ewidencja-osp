@@ -8,33 +8,26 @@ from io import BytesIO
 st.set_page_config(
     page_title="Dziennik wyjazdów OSP KSRG Stara Rozedranka",
     page_icon="🚒",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="auto"
 )
 
-# --- MOTYW STRAŻACKI (CZARNO-CZERWONY, JEDNAKOWE KAFELKI) ---
+# --- MOTYW STRAŻACKI + DOPASOWANIE DO IPHONE 15 ---
 st.markdown("""
 <style>
     .stApp {
         background-color: #0d0d0d;
         color: #f5f5f5;
     }
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 8px;
-        background-color: #161616;
-        padding: 8px;
-        border-radius: 10px;
-        border: 1px solid #333;
+    section[data-testid="stSidebar"] {
+        background-color: #141414;
+        border-right: 1px solid #333;
     }
-    .stTabs [data-baseweb="tab"] {
-        background-color: #242424;
-        color: #ffffff !important;
-        border-radius: 8px;
-        padding: 8px 14px;
-        font-weight: 600;
-    }
-    .stTabs [aria-selected="true"] {
-        background-color: #d32f2f !important;
-        color: #ffffff !important;
+    section[data-testid="stSidebar"] label,
+    section[data-testid="stSidebar"] p,
+    section[data-testid="stSidebar"] h2,
+    section[data-testid="stSidebar"] h3 {
+        color: #f5f5f5 !important;
     }
     .kafelek {
         background-color: #1e1e1e;
@@ -66,31 +59,27 @@ st.markdown("""
         display: flex;
         justify-content: center;
         align-items: flex-end;
-        gap: 16px;
+        gap: 14px;
         margin: 18px 0 8px 0;
-        padding: 10px 6px 0 6px;
+        padding: 10px 4px 0 4px;
     }
     .podium-col {
         display: flex;
         flex-direction: column;
         align-items: center;
-        width: 145px;
+        width: 140px;
+        min-width: 0;
     }
     .podium-name {
         text-align: center;
-        line-height: 1.25;
+        line-height: 1.2;
         margin-bottom: 8px;
-        font-size: 0.98rem;
+        font-size: 0.96rem;
         color: #ffffff;
+        word-wrap: break-word;
     }
-    .podium-name .imie {
-        font-weight: 600;
-        display: block;
-    }
-    .podium-name .nazwisko {
-        font-weight: 800;
-        display: block;
-    }
+    .podium-name .imie { font-weight: 600; display: block; }
+    .podium-name .nazwisko { font-weight: 800; display: block; }
     .podium-step {
         width: 100%;
         display: flex;
@@ -103,29 +92,33 @@ st.markdown("""
         border: 2px solid #2b2b2b;
         border-bottom: none;
     }
-    .step-1 {
-        height: 130px;
-        background: linear-gradient(180deg, #ffd54f 0%, #d4a017 100%);
-    }
-    .step-2 {
-        height: 95px;
-        background: linear-gradient(180deg, #e0e0e0 0%, #9e9e9e 100%);
-    }
-    .step-3 {
-        height: 68px;
-        background: linear-gradient(180deg, #e6a972 0%, #a96734 100%);
-    }
+    .step-1 { height: 125px; background: linear-gradient(180deg, #ffd54f 0%, #d4a017 100%); }
+    .step-2 { height: 92px; background: linear-gradient(180deg, #e0e0e0 0%, #9e9e9e 100%); }
+    .step-3 { height: 66px; background: linear-gradient(180deg, #e6a972 0%, #a96734 100%); }
     .podium-count {
         margin-top: 8px;
-        font-size: 0.92rem;
+        font-size: 0.9rem;
         font-weight: 700;
         color: #f5f5f5;
         text-align: center;
         background-color: #242424;
         border: 1px solid #3a3a3a;
         border-radius: 6px;
-        padding: 4px 10px;
+        padding: 4px 8px;
         width: 100%;
+    }
+    /* Dopasowanie specjalnie pod telefon (iPhone 15 ~393px) */
+    @media (max-width: 640px) {
+        h1 { font-size: 1.45rem !important; }
+        .kafelek { font-size: 0.95rem !important; padding: 10px 12px !important; }
+        .podium-wrap { gap: 6px !important; }
+        .podium-col { width: 31% !important; }
+        .podium-name { font-size: 0.8rem !important; }
+        .podium-step { font-size: 1.5rem !important; }
+        .step-1 { height: 95px !important; }
+        .step-2 { height: 70px !important; }
+        .step-3 { height: 50px !important; }
+        .podium-count { font-size: 0.78rem !important; padding: 3px 4px !important; }
     }
 </style>
 """, unsafe_allow_html=True)
@@ -140,7 +133,7 @@ def check_password():
 
     st.title("🚒 Dziennik wyjazdów OSP KSRG Stara Rozedranka")
     pwd = st.text_input("Podaj hasło dostępu:", type="password")
-    if st.button("Zaloguj", type="primary"):
+    if st.button("Zaloguj", type="primary", use_container_width=True):
         if pwd == st.secrets["app_password"]:
             st.session_state["authenticated"] = True
             st.rerun()
@@ -168,9 +161,7 @@ RODZAJE_ZDARZEN = [
     "C / INNE - Ćwiczenia / inne"
 ]
 
-# --- PEŁNA BAZA MIEJSCOWYCH ZAGROŻEŃ ---
 SZCZEGOLY_MZ = [
-    # Wiatr i pogoda
     "Usunięcie powalonego drzewa z drogi lub posesji",
     "Usunięcie połamanych konarów zwisających nad ciągiem komunikacyjnym",
     "Zabezpieczenie zerwanego dachu budynku",
@@ -178,34 +169,28 @@ SZCZEGOLY_MZ = [
     "Zabezpieczenie zerwanej lub zwisającej linii energetycznej",
     "Usunięcie nawisów śnieżnych i sopli z dachu",
     "Odśnieżanie dachu obiektu wielkopowierzchniowego",
-    # Woda i powodzie
     "Wypompowanie wody z zalanej piwnicy lub budynku",
     "Wypompowanie wody z zalanej drogi lub posesji",
     "Udrażnianie zatkanych przepustów i studzienek kanalizacyjnych",
     "Umacnianie i podwyższanie wałów przeciwpowodziowych workami z piaskiem",
     "Ewakuacja ludności oraz mienia z terenów zagrożonych powodzią",
-    # Transport i komunikacja
     "Zabezpieczenie miejsca wypadku lub kolizji drogowej",
     "Uwolnienie osoby poszkodowanej zakleszczonej w pojeździe (użycie narzędzi hydraulicznych)",
     "Neutralizacja i sorpcja wycieków płynów eksploatacyjnych z jezdni",
     "Działania ratownicze podczas wypadku kolejowego lub wykolejenia pociągu",
     "Zabezpieczenie miejsca zdarzenia w transporcie lotniczym",
-    # Ratownictwo wodne i lodowe
     "Podjęcie osoby tonącej z wody",
     "Podjęcie osoby, pod którą załamał się lód",
     "Poszukiwanie osoby zaginionej na akwenie wodnym (z łodzi lub przez grupę nurkową)",
     "Wydobycie zatopionego pojazdu lub obiektu z wody",
-    # Chemia, ekologia i instalacje
     "Uszczelnienie wycieku substancji niebezpiecznej ze zbiornika lub cysterny",
     "Likwidacja skażenia chemicznego lub biologicznego",
     "Neutralizacja plamy substancji ropopochodnej na rzece lub zbiorniku wodnym",
     "Zabezpieczenie miejsca rozszczelnienia gazociągu lub sieci ciepłowniczej",
     "Pomiar stężenia tlenku węgla (czadu) lub innych gazów w budynku",
-    # Budownictwo i ziemia
     "Przeszukiwanie gruzowiska po zawaleniu się budynku",
     "Stabilizacja naruszonej konstrukcji obiektu budowlanego",
     "Działania po osunięciu się mas ziemnych",
-    # Działania medyczne i pomocnicze
     "Udzielenie kwalifikowanej pierwszej pomocy (KPP) w izolowanym zdarzeniu medycznym (brak wolnego ZRM)",
     "Prowadzenie resuscytacji krążeniowo-oddechowej (RKO) i użycie defibrylatora AED",
     "Pomoc Zespołowi Ratownictwa Medycznego w zniesieniu i transporcie pacjenta do karetki",
@@ -266,7 +251,6 @@ DOMYSLNE_JEDNOSTKI = [
     "Straż Gminna / Miejska",
     "WOPR / Ratownictwo Wodne",
     "Grupa Poszukiwawczo-Ratownicza (GPR)",
-    # Jednostki OSP KSRG (wykaz KP PSP Sokółka)
     "OSP KSRG Suchowola",
     "OSP KSRG Czerwonka",
     "OSP KSRG Dryga",
@@ -285,7 +269,6 @@ DOMYSLNE_JEDNOSTKI = [
     "OSP KSRG Kamionka Stara",
     "OSP KSRG Olsza",
     "OSP KSRG Reszkowce",
-    # Jednostki OSP niewłączone do KSRG (wykaz KP PSP Sokółka)
     "OSP Pokośno",
     "OSP Jatwież Duża",
     "OSP Domuraty",
@@ -452,22 +435,24 @@ df_wyjazdy = read_sheet("Wyjazdy", COLS_WYJAZDY)
 if "edit_idx" not in st.session_state:
     st.session_state["edit_idx"] = None
 
-st.title("🚒 Dziennik wyjazdów OSP KSRG Stara Rozedranka")
-
-tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
+# --- BOCZNE MENU (WYSUWANE NA IPHONE 15) ---
+st.sidebar.markdown("## 🚒 Menu OSP")
+MENU_OPCJE = [
     "➕ Nowy wyjazd",
     "🕒 Uzupełnij po kwartale",
     "🏆 Rankingi",
     "👨‍🚒 Baza strażaków",
     "🚒 Baza jednostek",
     "📊 Wyjazdy i Eksport"
-])
+]
+wybrana_sekcja = st.sidebar.radio("Wybierz sekcję:", MENU_OPCJE, label_visibility="collapsed")
 
-# --- ZAKŁADKA 1: NOWY WYJAZD ---
-with tab1:
+st.title("🚒 Dziennik wyjazdów OSP KSRG Stara Rozedranka")
+
+# --- 1: NOWY WYJAZD ---
+if wybrana_sekcja == "➕ Nowy wyjazd":
     sugerowany_nr = podpowiedz_kolejny_numer(df_wyjazdy)
 
-    # PANEL 1: Dane podstawowe
     st.markdown('<div class="kafelek">📋 DANE PODSTAWOWE ZDARZENIA</div>', unsafe_allow_html=True)
     with st.container(border=True):
         col1, col2 = st.columns(2)
@@ -511,7 +496,6 @@ with tab1:
             else:
                 wybrany_szczegol = st.text_input("Opis ćwiczeń / inne (opcjonalnie)", key="sz_inne")
 
-    # PANEL 2: Czasy
     st.markdown('<div class="kafelek">⏱️ CZASY (ALARM / WYJAZD / POWRÓT)</div>', unsafe_allow_html=True)
     with st.container(border=True):
         ct1, ct2, ct3 = st.columns(3)
@@ -523,7 +507,6 @@ with tab1:
             godz_powrotu = st.text_input("Godzina powrotu (GG:MM)", value="", key="nowy_pow")
         st.caption("Jeśli wpiszesz alarm i wyjazd, policzymy czas wyjazdu z remizy. Jeśli wpiszesz też powrót, policzymy czas całej akcji.")
 
-    # PANEL 3: Obsada wozu
     st.markdown('<div class="kafelek">👨‍🚒 OBSADA WOZU</div>', unsafe_allow_html=True)
     with st.container(border=True):
         obsada = st.multiselect(
@@ -533,7 +516,6 @@ with tab1:
             key="nowy_obsada"
         )
 
-    # PANEL 4: Siły i środki
     st.markdown('<div class="kafelek">🚒 SIŁY I ŚRODKI NA MIEJSCU ZDARZENIA</div>', unsafe_allow_html=True)
     with st.container(border=True):
         wybrane_jednostki = st.multiselect(
@@ -616,8 +598,8 @@ with tab1:
             st.success(msg)
             st.rerun()
 
-# --- ZAKŁADKA 2: UZUPEŁNIANIE PO KWARTALE ---
-with tab2:
+# --- 2: UZUPEŁNIANIE PO KWARTALE ---
+elif wybrana_sekcja == "🕒 Uzupełnij po kwartale":
     st.markdown('<div class="kafelek">🕒 WYJAZDY BEZ WPISANEJ GODZINY POWROTU</div>', unsafe_allow_html=True)
     brakujace = df_wyjazdy[
         df_wyjazdy["godz_powrotu"].isna() | (df_wyjazdy["godz_powrotu"].astype(str).str.strip() == "")
@@ -643,7 +625,7 @@ with tab2:
             with c2:
                 g_pow = st.text_input("Godzina powrotu (GG:MM)", value=str(wiersz["godz_powrotu"] or ""))
 
-            if st.form_submit_button("Zapisz godziny i policz czas", type="primary"):
+            if st.form_submit_button("Zapisz godziny i policz czas", type="primary", use_container_width=True):
                 minuty = oblicz_czas_min(g_wyj, g_pow)
                 if minuty is None:
                     st.error("Wpisz godziny w formacie GG:MM (np. 18:05).")
@@ -657,8 +639,8 @@ with tab2:
                     st.success(f"Zapisano! Czas trwania akcji: {format_czas(minuty)}{info_extra}")
                     st.rerun()
 
-# --- ZAKŁADKA 3: RANKINGI ---
-with tab3:
+# --- 3: RANKINGI ---
+elif wybrana_sekcja == "🏆 Rankingi":
     st.markdown('<div class="kafelek">🏆 STATYSTYKI I RANKINGI</div>', unsafe_allow_html=True)
     if df_wyjazdy.empty:
         st.info("Brak zapisanych wyjazdów do wygenerowania rankingów.")
@@ -670,7 +652,6 @@ with tab3:
         if wybrany_qr != "Wszystkie":
             dane_r = dane_r[dane_r["kwartal"] == wybrany_qr]
 
-        # Zliczanie na strażaka
         liczba_wyjazdow_strazak = {}
         suma_minut_strazak = {}
 
@@ -686,7 +667,6 @@ with tab3:
                 liczba_wyjazdow_strazak[osoba] = liczba_wyjazdow_strazak.get(osoba, 0) + 1
                 suma_minut_strazak[osoba] = suma_minut_strazak.get(osoba, 0) + mins
 
-        # --- PODIUM OLIMPIJSKIE (TOP 3) W KAFELKU ---
         if liczba_wyjazdow_strazak:
             top3 = sorted(liczba_wyjazdow_strazak.items(), key=lambda x: (-x[1], x[0]))[:3]
             m1 = top3[0] if len(top3) > 0 else ("—", 0)
@@ -719,17 +699,13 @@ with tab3:
                 </div>
                 """, unsafe_allow_html=True)
 
-        # Podział na główne kategorie (MZ, P, AF, ZAB, C/INNE) — łączny czas akcji w danej kategorii
         st.markdown("### 📊 Wyjazdy i łączny czas według kategorii")
         dane_r["kat_glowna"] = dane_r["rodzaj_zdarzenia"].fillna("Brak").apply(lambda x: str(x).split(" (")[0])
         dane_r["czas_num"] = pd.to_numeric(dane_r["czas_min"], errors="coerce").fillna(0).astype(int)
 
         kategorie_stats = (
             dane_r.groupby("kat_glowna", as_index=False)
-            .agg(
-                Liczba_wyjazdow=("nr_wyjazdu", "count"),
-                Suma_minut=("czas_num", "sum")
-            )
+            .agg(Liczba_wyjazdow=("nr_wyjazdu", "count"), Suma_minut=("czas_num", "sum"))
             .sort_values(by=["Liczba_wyjazdow", "Suma_minut"], ascending=False)
         )
         kategorie_stats["Łączny czas akcji"] = kategorie_stats["Suma_minut"].apply(format_czas)
@@ -737,17 +713,12 @@ with tab3:
             "kat_glowna": "Kategoria zdarzenia",
             "Liczba_wyjazdow": "Liczba wyjazdów"
         })[["Kategoria zdarzenia", "Liczba wyjazdów", "Łączny czas akcji"]]
-
         st.dataframe(kategorie_stats, use_container_width=True, hide_index=True)
 
-        # Podział na szczegółowe rodzaje zdarzeń (np. powalone drzewo, pożar sadzy itd.)
         st.markdown("### 🔍 Szczegółowo: liczba wyjazdów i łączny czas akcji")
         szczegoly_stats = (
             dane_r.groupby("rodzaj_zdarzenia", as_index=False)
-            .agg(
-                Liczba_wyjazdow=("nr_wyjazdu", "count"),
-                Suma_minut=("czas_num", "sum")
-            )
+            .agg(Liczba_wyjazdow=("nr_wyjazdu", "count"), Suma_minut=("czas_num", "sum"))
             .sort_values(by=["Suma_minut", "Liczba_wyjazdow"], ascending=False)
         )
         szczegoly_stats["Łączny czas akcji"] = szczegoly_stats["Suma_minut"].apply(format_czas)
@@ -755,11 +726,9 @@ with tab3:
             "rodzaj_zdarzenia": "Rodzaj zdarzenia (ze szczegółem)",
             "Liczba_wyjazdow": "Liczba wyjazdów"
         })[["Rodzaj zdarzenia (ze szczegółem)", "Liczba wyjazdów", "Łączny czas akcji"]]
-
         st.dataframe(szczegoly_stats, use_container_width=True, hide_index=True)
 
         col_r1, col_r2 = st.columns(2)
-
         with col_r1:
             st.markdown("### 🥇 Ranking: najwięcej wyjazdów")
             if liczba_wyjazdow_strazak:
@@ -771,7 +740,6 @@ with tab3:
                 st.dataframe(df_rank_wyj, use_container_width=True, hide_index=True)
             else:
                 st.info("Brak przypisanych obsad.")
-
         with col_r2:
             st.markdown("### ⏱️ Ranking: najwięcej czasu na akcji")
             if suma_minut_strazak:
@@ -784,12 +752,12 @@ with tab3:
             else:
                 st.info("Brak policzonego czasu.")
 
-# --- ZAKŁADKA 4: BAZA STRAŻAKÓW ---
-with tab4:
+# --- 4: BAZA STRAŻAKÓW ---
+elif wybrana_sekcja == "👨‍🚒 Baza strażaków":
     st.markdown('<div class="kafelek">👨‍🚒 BAZA STRAŻAKÓW (IMIĘ I NAZWISKO)</div>', unsafe_allow_html=True)
     with st.form("form_strazak", clear_on_submit=True):
         nowy_strazak = st.text_input("Imię i nazwisko")
-        if st.form_submit_button("Dodaj do bazy", type="primary"):
+        if st.form_submit_button("Dodaj do bazy", type="primary", use_container_width=True):
             imie = nowy_strazak.strip()
             if not imie:
                 st.warning("Wpisz imię i nazwisko.")
@@ -810,25 +778,19 @@ with tab4:
 
     if lista_strazakow:
         do_usuniecia = st.selectbox("Usuń strażaka z bazy:", ["-- wybierz --"] + lista_strazakow)
-        if st.button("Usuń wybraną osobę") and do_usuniecia != "-- wybierz --":
+        if st.button("Usuń wybraną osobę", use_container_width=True) and do_usuniecia != "-- wybierz --":
             updated_s = df_strazacy[df_strazacy["imie_nazwisko"] != do_usuniecia]
             save_sheet("Strazacy", updated_s)
             st.success(f"Usunięto: {do_usuniecia}")
             st.rerun()
 
-# --- ZAKŁADKA 5: BAZA JEDNOSTEK ---
-with tab5:
+# --- 5: BAZA JEDNOSTEK ---
+elif wybrana_sekcja == "🚒 Baza jednostek":
     st.markdown('<div class="kafelek">🚒 BAZA SIŁ I ŚRODKÓW (JEDNOSTKI I SŁUŻBY)</div>', unsafe_allow_html=True)
-
-    if st.button("🔄 Przywróć oficjalną listę (KP PSP Sokółka + służby)"):
-        df_reset = pd.DataFrame({"nazwa_jednostki": sorted(list(set(DOMYSLNE_JEDNOSTKI)))})
-        save_sheet("Jednostki", df_reset)
-        st.success("Zaktualizowano bazę jednostek!")
-        st.rerun()
 
     with st.form("form_jednostka", clear_on_submit=True):
         nowa_jed = st.text_input("Nazwa nowej jednostki / służby", placeholder="np. OSP Czarna Białostocka")
-        if st.form_submit_button("Dodaj jednostkę do bazy", type="primary"):
+        if st.form_submit_button("Dodaj jednostkę do bazy", type="primary", use_container_width=True):
             nj = nowa_jed.strip()
             if not nj:
                 st.warning("Wpisz nazwę jednostki.")
@@ -849,14 +811,22 @@ with tab5:
 
     if lista_jednostek:
         jed_do_usuniecia = st.selectbox("Usuń jednostkę z bazy:", ["-- wybierz --"] + lista_jednostek)
-        if st.button("Usuń wybraną jednostkę") and jed_do_usuniecia != "-- wybierz --":
+        if st.button("Usuń wybraną jednostkę", use_container_width=True) and jed_do_usuniecia != "-- wybierz --":
             updated_j = df_jednostki[df_jednostki["nazwa_jednostki"] != jed_do_usuniecia]
             save_sheet("Jednostki", updated_j)
             st.success(f"Usunięto: {jed_do_usuniecia}")
             st.rerun()
 
-# --- ZAKŁADKA 6: WYJAZDY, EDYCJA, USUWANIE I EKSPORT ---
-with tab6:
+    with st.expander("⚠️ Opcje awaryjne (przywrócenie listy domyślnej)"):
+        st.caption("Ten przycisk usuwa ręcznie dopisane jednostki i wgrywa od nowa czystą listę KP PSP Sokółka + służby.")
+        if st.button("🔄 Przywróć oficjalną listę (KP PSP Sokółka + służby)"):
+            df_reset = pd.DataFrame({"nazwa_jednostki": sorted(list(set(DOMYSLNE_JEDNOSTKI)))})
+            save_sheet("Jednostki", df_reset)
+            st.success("Zaktualizowano bazę jednostek!")
+            st.rerun()
+
+# --- 6: WYJAZDY, EDYCJA, USUWANIE I EKSPORT ---
+elif wybrana_sekcja == "📊 Wyjazdy i Eksport":
     st.markdown('<div class="kafelek">📊 ZESTAWIENIE WYJAZDÓW</div>', unsafe_allow_html=True)
     if df_wyjazdy.empty:
         st.info("Brak zapisanych wyjazdów.")
@@ -913,7 +883,7 @@ with tab6:
 
             b1, b2 = st.columns(2)
             with b1:
-                if st.button("💾 Zapisz zmiany", type="primary"):
+                if st.button("💾 Zapisz zmiany", type="primary", use_container_width=True):
                     czas_min = ""
                     if e_wyj and e_pow:
                         w = oblicz_czas_min(e_wyj, e_pow)
@@ -936,7 +906,7 @@ with tab6:
                     st.success("Zaktualizowano wyjazd!")
                     st.rerun()
             with b2:
-                if st.button("Anuluj"):
+                if st.button("Anuluj", use_container_width=True):
                     st.session_state["edit_idx"] = None
                     st.rerun()
 
@@ -990,7 +960,8 @@ with tab6:
                 "📥 Pobierz jako CSV",
                 data=csv,
                 file_name=f"wyjazdy_osp_{wybrany_q.replace(' ', '_')}.csv",
-                mime="text/csv"
+                mime="text/csv",
+                use_container_width=True
             )
         with col_d2:
             try:
@@ -1001,7 +972,8 @@ with tab6:
                     "📥 Pobierz jako Excel (.xlsx)",
                     data=buf.getvalue(),
                     file_name=f"wyjazdy_osp_{wybrany_q.replace(' ', '_')}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True
                 )
             except ModuleNotFoundError:
                 st.info("Eksport do Excela (.xlsx) wymaga biblioteki openpyxl. Na ten moment możesz pobierać dane jako CSV.")
