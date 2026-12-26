@@ -599,12 +599,44 @@ with tab3:
         if wybrany_qr != "Wszystkie":
             dane_r = dane_r[dane_r["kwartal"] == wybrany_qr]
 
-        # Podział na główne kategorie (MZ, P, AF, ZAB, C/INNE)
-        st.markdown("### 📊 Wyjazdy według kategorii")
-        kat_glowne = dane_r["rodzaj_zdarzenia"].fillna("Brak").apply(lambda x: str(x).split(" (")[0])
-        kategorie_count = kat_glowne.value_counts().reset_index()
-        kategorie_count.columns = ["Kategoria zdarzenia", "Liczba wyjazdów"]
-        st.dataframe(kategorie_count, use_container_width=True, hide_index=True)
+        # Podział na główne kategorie (MZ, P, AF, ZAB, C/INNE) + łączny czas
+        st.markdown("### 📊 Wyjazdy i czas według kategorii")
+        dane_r["kat_glowna"] = dane_r["rodzaj_zdarzenia"].fillna("Brak").apply(lambda x: str(x).split(" (")[0])
+        dane_r["czas_num"] = pd.to_numeric(dane_r["czas_min"], errors="coerce").fillna(0).astype(int)
+
+        kategorie_stats = (
+            dane_r.groupby("kat_glowna", as_index=False)
+            .agg(
+                Liczba_wyjazdow=("nr_wyjazdu", "count"),
+                Suma_minut=("czas_num", "sum")
+            )
+            .sort_values(by=["Liczba_wyjazdow", "Suma_minut"], ascending=False)
+        )
+        kategorie_stats["Łączny czas na akcjach"] = kategorie_stats["Suma_minut"].apply(format_czas)
+        kategorie_stats = kategorie_stats.rename(columns={
+            "kat_glowna": "Kategoria zdarzenia",
+            "Liczba_wyjazdow": "Liczba wyjazdów"
+        })[["Kategoria zdarzenia", "Liczba wyjazdów", "Łączny czas na akcjach"]]
+
+        st.dataframe(kategorie_stats, use_container_width=True, hide_index=True)
+
+        # Podział na szczegółowe rodzaje zdarzeń (np. powalone drzewo, pożar sadzy itd.)
+        st.markdown("### 🔍 Szczegółowo: liczba wyjazdów i czas na konkretnych zdarzeniach")
+        szczegoly_stats = (
+            dane_r.groupby("rodzaj_zdarzenia", as_index=False)
+            .agg(
+                Liczba_wyjazdow=("nr_wyjazdu", "count"),
+                Suma_minut=("czas_num", "sum")
+            )
+            .sort_values(by=["Suma_minut", "Liczba_wyjazdow"], ascending=False)
+        )
+        szczegoly_stats["Łączny czas na akcjach"] = szczegoly_stats["Suma_minut"].apply(format_czas)
+        szczegoly_stats = szczegoly_stats.rename(columns={
+            "rodzaj_zdarzenia": "Rodzaj zdarzenia (ze szczegółem)",
+            "Liczba_wyjazdow": "Liczba wyjazdów"
+        })[["Rodzaj zdarzenia (ze szczegółem)", "Liczba wyjazdów", "Łączny czas na akcjach"]]
+
+        st.dataframe(szczegoly_stats, use_container_width=True, hide_index=True)
 
         liczba_wyjazdow_strazak = {}
         suma_minut_strazak = {}
