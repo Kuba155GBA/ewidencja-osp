@@ -54,7 +54,6 @@ st.markdown("""
     h1, h2, h3, label, .stMarkdown p {
         color: #f5f5f5;
     }
-    /* Podium olimpijskie */
     .podium-wrap {
         display: flex;
         justify-content: center;
@@ -107,7 +106,6 @@ st.markdown("""
         padding: 4px 8px;
         width: 100%;
     }
-    /* Dopasowanie specjalnie pod telefon (iPhone 15 ~393px) */
     @media (max-width: 640px) {
         h1 { font-size: 1.45rem !important; }
         .kafelek { font-size: 0.95rem !important; padding: 10px 12px !important; }
@@ -123,14 +121,12 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# --- LOGOWANIE NA HASŁO Z st.secrets ---
+# --- LOGOWANIE ---
 def check_password():
     if "authenticated" not in st.session_state:
         st.session_state["authenticated"] = False
-
     if st.session_state["authenticated"]:
         return True
-
     st.title("🚒 Dziennik wyjazdów OSP KSRG Stara Rozedranka")
     pwd = st.text_input("Podaj hasło dostępu:", type="password")
     if st.button("Zaloguj", type="primary", use_container_width=True):
@@ -144,7 +140,7 @@ def check_password():
 if not check_password():
     st.stop()
 
-# --- POŁĄCZENIE Z GOOGLE SHEETS (APPS SCRIPT) ---
+# --- KONFIGURACJA ---
 SCRIPT_URL = st.secrets["apps_script_url"]
 
 COLS_WYJAZDY = [
@@ -291,6 +287,41 @@ DOMYSLNE_JEDNOSTKI = [
     "OSP Kamienna Stara",
 ]
 
+# --- FUNKCJE CZYSZCZĄCE DATY, GODZINY I NUMERY Z GOOGLE SHEETS ---
+def czysc_date(val) -> str:
+    s = str(val or "").strip()
+    if not s or s.lower() == "nan":
+        return ""
+    if "T" in s and s.endswith("Z"):
+        try:
+            dt = datetime.strptime(s[:19], "%Y-%m-%dT%H:%M:%S") + timedelta(hours=1)
+            return dt.strftime("%Y-%m-%d")
+        except Exception:
+            return s[:10]
+    return s[:10]
+
+def czysc_godzine(val) -> str:
+    s = str(val or "").strip()
+    if not s or s.lower() == "nan":
+        return ""
+    if "T" in s and s.endswith("Z"):
+        try:
+            t_part = s.split("T")[1][:5]
+            return t_part
+        except Exception:
+            return s
+    return s
+
+def czysc_nr_wyjazdu(val) -> str:
+    s = str(val or "").strip()
+    if "T" in s and s.endswith("Z"):
+        try:
+            dt = datetime.strptime(s[:19], "%Y-%m-%dT%H:%M:%S") + timedelta(hours=1)
+            return f"{dt.month}/{dt.year}"
+        except Exception:
+            return s
+    return s
+
 def posortuj_jednostki(lista: list) -> list:
     unikalne = sorted(list(set([str(x).strip() for x in lista if str(x).strip()])))
     top = [x for x in NAJCZESCIEJ_UZYWANE if x in unikalne]
@@ -311,7 +342,14 @@ def read_sheet(sheet_name: str, expected_cols: list) -> pd.DataFrame:
     for c in expected_cols:
         if c not in df.columns:
             df[c] = ""
-    return df[expected_cols].dropna(how="all")
+    df = df[expected_cols].dropna(how="all")
+    if sheet_name == "Wyjazdy" and not df.empty:
+        df["nr_wyjazdu"] = df["nr_wyjazdu"].apply(czysc_nr_wyjazdu)
+        df["data"] = df["data"].apply(czysc_date)
+        df["godz_alarmu"] = df["godz_alarmu"].apply(czysc_godzine)
+        df["godz_wyjazdu"] = df["godz_wyjazdu"].apply(czysc_godzine)
+        df["godz_powrotu"] = df["godz_powrotu"].apply(czysc_godzine)
+    return df
 
 def save_sheet(sheet_name: str, df: pd.DataFrame):
     df_clean = df.fillna("").astype(str)
@@ -329,10 +367,12 @@ def oblicz_kwartal(d: date) -> str:
 
 def oblicz_czas_min(godz_start: str, godz_koniec: str):
     try:
-        if not godz_start or not godz_koniec:
+        gs = czysc_godzine(godz_start)
+        gk = czysc_godzine(godz_koniec)
+        if not gs or not gk:
             return None
-        t1 = datetime.strptime(str(godz_start).strip(), "%H:%M")
-        t2 = datetime.strptime(str(godz_koniec).strip(), "%H:%M")
+        t1 = datetime.strptime(gs, "%H:%M")
+        t2 = datetime.strptime(gk, "%H:%M")
         diff = t2 - t1
         if diff.total_seconds() < 0:
             diff += timedelta(days=1)
@@ -371,7 +411,7 @@ def podpowiedz_kolejny_numer(df: pd.DataFrame) -> str:
 
 def parse_date_safe(val: str) -> date:
     try:
-        return datetime.strptime(str(val).strip()[:10], "%Y-%m-%d").date()
+        return datetime.strptime(czysc_date(val)[:10], "%Y-%m-%d").date()
     except Exception:
         return date.today()
 
@@ -435,7 +475,7 @@ df_wyjazdy = read_sheet("Wyjazdy", COLS_WYJAZDY)
 if "edit_idx" not in st.session_state:
     st.session_state["edit_idx"] = None
 
-# --- BOCZNE MENU (WYSUWANE NA IPHONE 15) ---
+# --- MENU BOCZNE ---
 st.sidebar.markdown("## 🚒 Menu OSP")
 MENU_OPCJE = [
     "➕ Nowy wyjazd",
@@ -662,7 +702,6 @@ elif wybrana_sekcja == "🏆 Rankingi":
                 mins = int(float(r["czas_min"]))
             except Exception:
                 mins = 0
-
             for osoba in osoby:
                 liczba_wyjazdow_strazak[osoba] = liczba_wyjazdow_strazak.get(osoba, 0) + 1
                 suma_minut_strazak[osoba] = suma_minut_strazak.get(osoba, 0) + mins
@@ -955,25 +994,31 @@ elif wybrana_sekcja == "📊 Wyjazdy i Eksport":
         st.divider()
         col_d1, col_d2 = st.columns(2)
         with col_d1:
-            csv = widok.to_csv(index=False).encode("utf-8-sig")
+            csv = widok.to_csv(index=False, sep=";").encode("utf-8-sig")
             st.download_button(
-                "📥 Pobierz jako CSV",
+                "📥 Pobierz jako CSV (otwiera się w Excelu)",
                 data=csv,
                 file_name=f"wyjazdy_osp_{wybrany_q.replace(' ', '_')}.csv",
                 mime="text/csv",
                 use_container_width=True
             )
         with col_d2:
-            try:
-                buf = BytesIO()
-                with pd.ExcelWriter(buf, engine="openpyxl") as writer:
-                    widok.to_excel(writer, index=False, sheet_name="Wyjazdy")
-                st.download_button(
-                    "📥 Pobierz jako Excel (.xlsx)",
-                    data=buf.getvalue(),
-                    file_name=f"wyjazdy_osp_{wybrany_q.replace(' ', '_')}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    use_container_width=True
-                )
-            except ModuleNotFoundError:
-                st.info("Eksport do Excela (.xlsx) wymaga biblioteki openpyxl. Na ten moment możesz pobierać dane jako CSV.")
+            excel_ok = False
+            for silnik in ("xlsxwriter", "openpyxl"):
+                try:
+                    buf = BytesIO()
+                    with pd.ExcelWriter(buf, engine=silnik) as writer:
+                        widok.to_excel(writer, index=False, sheet_name="Wyjazdy")
+                    st.download_button(
+                        "📥 Pobierz jako Excel (.xlsx)",
+                        data=buf.getvalue(),
+                        file_name=f"wyjazdy_osp_{wybrany_q.replace(' ', '_')}.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        use_container_width=True
+                    )
+                    excel_ok = True
+                    break
+                except ModuleNotFoundError:
+                    continue
+            if not excel_ok:
+                st.info("Użyj przycisku obok (CSV z separatorem `;` — otwiera się od razu w polskim Excelu w kolumnach).")
