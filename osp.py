@@ -289,7 +289,7 @@ DOMYSLNE_JEDNOSTKI = [
 
 # --- FUNKCJE CZYSZCZĄCE DATY, GODZINY I NUMERY Z GOOGLE SHEETS ---
 def czysc_date(val) -> str:
-    s = str(val or "").strip()
+    s = str(val or "").strip().lstrip("'")
     if not s or s.lower() == "nan":
         return ""
     if "T" in s and s.endswith("Z"):
@@ -301,7 +301,7 @@ def czysc_date(val) -> str:
     return s[:10]
 
 def czysc_godzine(val) -> str:
-    s = str(val or "").strip()
+    s = str(val or "").strip().lstrip("'")
     if not s or s.lower() == "nan":
         return ""
     if "T" in s and s.endswith("Z"):
@@ -313,7 +313,7 @@ def czysc_godzine(val) -> str:
     return s
 
 def czysc_nr_wyjazdu(val) -> str:
-    s = str(val or "").strip()
+    s = str(val or "").strip().lstrip("'")
     if "T" in s and s.endswith("Z"):
         try:
             dt = datetime.strptime(s[:19], "%Y-%m-%dT%H:%M:%S") + timedelta(hours=1)
@@ -352,7 +352,15 @@ def read_sheet(sheet_name: str, expected_cols: list) -> pd.DataFrame:
     return df
 
 def save_sheet(sheet_name: str, df: pd.DataFrame):
-    df_clean = df.fillna("").astype(str)
+    df_clean = df.fillna("").astype(str).copy()
+    # Dopisuje apostrof przed datami, godzinami i numerami wyjazdów,
+    # żeby Google Sheets NIE zamieniał ich na daty ani nie zmieniał strefy czasowej
+    if sheet_name == "Wyjazdy":
+        for col in ["nr_wyjazdu", "data", "godz_alarmu", "godz_wyjazdu", "godz_powrotu"]:
+            if col in df_clean.columns:
+                df_clean[col] = df_clean[col].apply(
+                    lambda x: f"'{x}" if x and not str(x).startswith("'") else x
+                )
     rows = [df_clean.columns.tolist()] + df_clean.values.tolist()
     resp = requests.post(
         SCRIPT_URL,
@@ -995,31 +1003,4 @@ elif wybrana_sekcja == "📊 Wyjazdy i Eksport":
         st.divider()
         col_d1, col_d2 = st.columns(2)
         with col_d1:
-            csv = widok.to_csv(index=False, sep=";").encode("utf-8-sig")
-            st.download_button(
-                "📥 Pobierz jako CSV (otwiera się w Excelu)",
-                data=csv,
-                file_name=f"wyjazdy_osp_{wybrany_q.replace(' ', '_')}.csv",
-                mime="text/csv",
-                use_container_width=True
-            )
-        with col_d2:
-            excel_ok = False
-            for silnik in ("xlsxwriter", "openpyxl"):
-                try:
-                    buf = BytesIO()
-                    with pd.ExcelWriter(buf, engine=silnik) as writer:
-                        widok.to_excel(writer, index=False, sheet_name="Wyjazdy")
-                    st.download_button(
-                        "📥 Pobierz jako Excel (.xlsx)",
-                        data=buf.getvalue(),
-                        file_name=f"wyjazdy_osp_{wybrany_q.replace(' ', '_')}.xlsx",
-                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        use_container_width=True
-                    )
-                    excel_ok = True
-                    break
-                except ModuleNotFoundError:
-                    continue
-            if not excel_ok:
-                st.info("Użyj przycisku obok (CSV z separatorem `;` — otwiera się od razu w polskim Excelu w kolumnach).")
+            csv = widok.to_csv(index=False, sep=";").encode("utf-8-
