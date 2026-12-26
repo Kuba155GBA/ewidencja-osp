@@ -61,6 +61,72 @@ st.markdown("""
     h1, h2, h3, label, .stMarkdown p {
         color: #f5f5f5;
     }
+    /* Podium olimpijskie */
+    .podium-wrap {
+        display: flex;
+        justify-content: center;
+        align-items: flex-end;
+        gap: 16px;
+        margin: 18px 0 8px 0;
+        padding: 10px 6px 0 6px;
+    }
+    .podium-col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 145px;
+    }
+    .podium-name {
+        text-align: center;
+        line-height: 1.25;
+        margin-bottom: 8px;
+        font-size: 0.98rem;
+        color: #ffffff;
+    }
+    .podium-name .imie {
+        font-weight: 600;
+        display: block;
+    }
+    .podium-name .nazwisko {
+        font-weight: 800;
+        display: block;
+    }
+    .podium-step {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        font-weight: 900;
+        border-radius: 10px 10px 0 0;
+        color: #0d0d0d;
+        border: 2px solid #2b2b2b;
+        border-bottom: none;
+    }
+    .step-1 {
+        height: 130px;
+        background: linear-gradient(180deg, #ffd54f 0%, #d4a017 100%);
+    }
+    .step-2 {
+        height: 95px;
+        background: linear-gradient(180deg, #e0e0e0 0%, #9e9e9e 100%);
+    }
+    .step-3 {
+        height: 68px;
+        background: linear-gradient(180deg, #e6a972 0%, #a96734 100%);
+    }
+    .podium-count {
+        margin-top: 8px;
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: #f5f5f5;
+        text-align: center;
+        background-color: #242424;
+        border: 1px solid #3a3a3a;
+        border-radius: 6px;
+        padding: 4px 10px;
+        width: 100%;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -360,6 +426,12 @@ def zloz_pelny_rodzaj(rodzaj: str, szczegol: str) -> str:
         return f"{rodzaj} (według zgłoszenia: {szczegol} — po dojeździe pierwszych służb brak zagrożenia)"
     return f"{rodzaj} ({szczegol})"
 
+def rozdziel_imie_nazwisko(pelne: str):
+    parts = str(pelne or "").strip().split(" ", 1)
+    if len(parts) == 2:
+        return parts[0], parts[1]
+    return parts[0], ""
+
 # --- WCZYTANIE DANYCH ---
 df_strazacy = read_sheet("Strazacy", ["imie_nazwisko"])
 df_strazacy = df_strazacy[df_strazacy["imie_nazwisko"].astype(str).str.strip() != ""]
@@ -406,7 +478,6 @@ with tab1:
             miejscowosc = st.text_input("Miejscowość", key="nowy_miejsc")
             uwagi = st.text_input("Uwagi (opcjonalnie)", key="nowy_uwagi")
 
-        # Rodzaj zdarzenia + obok kafelek ze szczegółami
         cr1, cr2 = st.columns(2)
         with cr1:
             rodzaj = st.selectbox("Rodzaj zdarzenia", options=RODZAJE_ZDARZEN, key="nowy_rodzaj")
@@ -599,45 +670,7 @@ with tab3:
         if wybrany_qr != "Wszystkie":
             dane_r = dane_r[dane_r["kwartal"] == wybrany_qr]
 
-        # Podział na główne kategorie (MZ, P, AF, ZAB, C/INNE) + łączny czas
-        st.markdown("### 📊 Wyjazdy i czas według kategorii")
-        dane_r["kat_glowna"] = dane_r["rodzaj_zdarzenia"].fillna("Brak").apply(lambda x: str(x).split(" (")[0])
-        dane_r["czas_num"] = pd.to_numeric(dane_r["czas_min"], errors="coerce").fillna(0).astype(int)
-
-        kategorie_stats = (
-            dane_r.groupby("kat_glowna", as_index=False)
-            .agg(
-                Liczba_wyjazdow=("nr_wyjazdu", "count"),
-                Suma_minut=("czas_num", "sum")
-            )
-            .sort_values(by=["Liczba_wyjazdow", "Suma_minut"], ascending=False)
-        )
-        kategorie_stats["Łączny czas na akcjach"] = kategorie_stats["Suma_minut"].apply(format_czas)
-        kategorie_stats = kategorie_stats.rename(columns={
-            "kat_glowna": "Kategoria zdarzenia",
-            "Liczba_wyjazdow": "Liczba wyjazdów"
-        })[["Kategoria zdarzenia", "Liczba wyjazdów", "Łączny czas na akcjach"]]
-
-        st.dataframe(kategorie_stats, use_container_width=True, hide_index=True)
-
-        # Podział na szczegółowe rodzaje zdarzeń (np. powalone drzewo, pożar sadzy itd.)
-        st.markdown("### 🔍 Szczegółowo: liczba wyjazdów i czas na konkretnych zdarzeniach")
-        szczegoly_stats = (
-            dane_r.groupby("rodzaj_zdarzenia", as_index=False)
-            .agg(
-                Liczba_wyjazdow=("nr_wyjazdu", "count"),
-                Suma_minut=("czas_num", "sum")
-            )
-            .sort_values(by=["Suma_minut", "Liczba_wyjazdow"], ascending=False)
-        )
-        szczegoly_stats["Łączny czas na akcjach"] = szczegoly_stats["Suma_minut"].apply(format_czas)
-        szczegoly_stats = szczegoly_stats.rename(columns={
-            "rodzaj_zdarzenia": "Rodzaj zdarzenia (ze szczegółem)",
-            "Liczba_wyjazdow": "Liczba wyjazdów"
-        })[["Rodzaj zdarzenia (ze szczegółem)", "Liczba wyjazdów", "Łączny czas na akcjach"]]
-
-        st.dataframe(szczegoly_stats, use_container_width=True, hide_index=True)
-
+        # Zliczanie na strażaka
         liczba_wyjazdow_strazak = {}
         suma_minut_strazak = {}
 
@@ -652,6 +685,78 @@ with tab3:
             for osoba in osoby:
                 liczba_wyjazdow_strazak[osoba] = liczba_wyjazdow_strazak.get(osoba, 0) + 1
                 suma_minut_strazak[osoba] = suma_minut_strazak.get(osoba, 0) + mins
+
+        # --- PODIUM OLIMPIJSKIE (TOP 3) W KAFELKU ---
+        if liczba_wyjazdow_strazak:
+            top3 = sorted(liczba_wyjazdow_strazak.items(), key=lambda x: (-x[1], x[0]))[:3]
+            m1 = top3[0] if len(top3) > 0 else ("—", 0)
+            m2 = top3[1] if len(top3) > 1 else ("—", 0)
+            m3 = top3[2] if len(top3) > 2 else ("—", 0)
+
+            im1, naz1 = rozdziel_imie_nazwisko(m1[0])
+            im2, naz2 = rozdziel_imie_nazwisko(m2[0])
+            im3, naz3 = rozdziel_imie_nazwisko(m3[0])
+
+            st.markdown('<div class="kafelek">🥇 PODIUM — NAJWIĘCEJ WYJAZDÓW</div>', unsafe_allow_html=True)
+            with st.container(border=True):
+                st.markdown(f"""
+                <div class="podium-wrap">
+                    <div class="podium-col">
+                        <div class="podium-name"><span class="imie">{im2}</span><span class="nazwisko">{naz2}</span></div>
+                        <div class="podium-step step-2">2</div>
+                        <div class="podium-count">{m2[1]} akcji</div>
+                    </div>
+                    <div class="podium-col">
+                        <div class="podium-name"><span class="imie">{im1}</span><span class="nazwisko">{naz1}</span></div>
+                        <div class="podium-step step-1">1</div>
+                        <div class="podium-count">{m1[1]} akcji</div>
+                    </div>
+                    <div class="podium-col">
+                        <div class="podium-name"><span class="imie">{im3}</span><span class="nazwisko">{naz3}</span></div>
+                        <div class="podium-step step-3">3</div>
+                        <div class="podium-count">{m3[1]} akcji</div>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+
+        # Podział na główne kategorie (MZ, P, AF, ZAB, C/INNE) — łączny czas akcji w danej kategorii
+        st.markdown("### 📊 Wyjazdy i łączny czas według kategorii")
+        dane_r["kat_glowna"] = dane_r["rodzaj_zdarzenia"].fillna("Brak").apply(lambda x: str(x).split(" (")[0])
+        dane_r["czas_num"] = pd.to_numeric(dane_r["czas_min"], errors="coerce").fillna(0).astype(int)
+
+        kategorie_stats = (
+            dane_r.groupby("kat_glowna", as_index=False)
+            .agg(
+                Liczba_wyjazdow=("nr_wyjazdu", "count"),
+                Suma_minut=("czas_num", "sum")
+            )
+            .sort_values(by=["Liczba_wyjazdow", "Suma_minut"], ascending=False)
+        )
+        kategorie_stats["Łączny czas akcji"] = kategorie_stats["Suma_minut"].apply(format_czas)
+        kategorie_stats = kategorie_stats.rename(columns={
+            "kat_glowna": "Kategoria zdarzenia",
+            "Liczba_wyjazdow": "Liczba wyjazdów"
+        })[["Kategoria zdarzenia", "Liczba wyjazdów", "Łączny czas akcji"]]
+
+        st.dataframe(kategorie_stats, use_container_width=True, hide_index=True)
+
+        # Podział na szczegółowe rodzaje zdarzeń (np. powalone drzewo, pożar sadzy itd.)
+        st.markdown("### 🔍 Szczegółowo: liczba wyjazdów i łączny czas akcji")
+        szczegoly_stats = (
+            dane_r.groupby("rodzaj_zdarzenia", as_index=False)
+            .agg(
+                Liczba_wyjazdow=("nr_wyjazdu", "count"),
+                Suma_minut=("czas_num", "sum")
+            )
+            .sort_values(by=["Suma_minut", "Liczba_wyjazdow"], ascending=False)
+        )
+        szczegoly_stats["Łączny czas akcji"] = szczegoly_stats["Suma_minut"].apply(format_czas)
+        szczegoly_stats = szczegoly_stats.rename(columns={
+            "rodzaj_zdarzenia": "Rodzaj zdarzenia (ze szczegółem)",
+            "Liczba_wyjazdow": "Liczba wyjazdów"
+        })[["Rodzaj zdarzenia (ze szczegółem)", "Liczba wyjazdów", "Łączny czas akcji"]]
+
+        st.dataframe(szczegoly_stats, use_container_width=True, hide_index=True)
 
         col_r1, col_r2 = st.columns(2)
 
