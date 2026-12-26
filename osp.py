@@ -1,10 +1,15 @@
 import streamlit as st
 import pandas as pd
 import requests
+import re
 from datetime import datetime, date, timedelta
 from io import BytesIO
 
-st.set_page_config(page_title="Dziennik Wyjazdów OSP", page_icon="🚒", layout="wide")
+st.set_page_config(
+    page_title="Dziennik wyjazdów OSP KSRG Stara Rozedranka",
+    page_icon="🚒",
+    layout="wide"
+)
 
 # --- LOGOWANIE NA HASŁO Z st.secrets ---
 def check_password():
@@ -14,7 +19,7 @@ def check_password():
     if st.session_state["authenticated"]:
         return True
 
-    st.title("🚒 Dziennik Wyjazdów OSP")
+    st.title("🚒 Dziennik wyjazdów OSP KSRG Stara Rozedranka")
     pwd = st.text_input("Podaj hasło dostępu:", type="password")
     if st.button("Zaloguj"):
         if pwd == st.secrets["app_password"]:
@@ -73,9 +78,12 @@ def oblicz_kwartal(d: date) -> str:
     return f"Q{q} {d.year}"
 
 def oblicz_czas_min(godz_start: str, godz_koniec: str):
+    """Liczy różnicę w minutach między dwiema godzinami w formacie GG:MM."""
     try:
-        t1 = datetime.strptime(godz_start.strip(), "%H:%M")
-        t2 = datetime.strptime(godz_koniec.strip(), "%H:%M")
+        if not godz_start or not godz_koniec:
+            return None
+        t1 = datetime.strptime(str(godz_start).strip(), "%H:%M")
+        t2 = datetime.strptime(str(godz_koniec).strip(), "%H:%M")
         diff = t2 - t1
         if diff.total_seconds() < 0:
             diff += timedelta(days=1)  # akcja przez północ
@@ -84,34 +92,71 @@ def oblicz_czas_min(godz_start: str, godz_koniec: str):
         return None
 
 def format_czas(minuty) -> str:
+    """Formatuje minuty jako 'X godz. YY min', a od 24h jako 'Z dzień/dni, X godz. YY min'."""
     try:
         m = int(float(minuty))
-        return f"{m // 60} godz. {m % 60:02d} min"
+        if m < 0:
+            return ""
+        dni = m // 1440
+        reszta_po_dniach = m % 1440
+        godz = reszta_po_dniach // 60
+        mins = reszta_po_dniach % 60
+        if dni > 0:
+            slowo_dni = "dzień" if dni == 1 else "dni"
+            return f"{dni} {slowo_dni}, {godz} godz. {mins:02d} min"
+        return f"{godz} godz. {mins:02d} min"
     except Exception:
         return ""
 
+def podpowiedz_kolejny_numer(df: pd.DataFrame) -> str:
+    """Podbija ostatni numer wyjazdu dla bieżącego roku (np. 65/2026 -> 66/2026)."""
+    biezacy_rok = date.today().year
+    if df.empty or "nr_wyjazdu" not in df.columns:
+        return f"1/{biezacy_rok}"
+    max_nr = 0
+    for val in df["nr_wyjazdu"].dropna().astype(str):
+        m = re.match(r"^\s*(\d+)\s*/\s*(\d{4})\s*$", val)
+        if m:
+            nr, rok = int(m.group(1)), int(m.group(2))
+            if rok == biezacy_rok and nr > max_nr:
+                max_nr = nr
+    return f"{max_nr + 1}/{biezacy_rok}"
+
+def parse_date_safe(val: str) -> date:
+    try:
+        return datetime.strptime(str(val).strip()[:10], "%Y-%m-%d").date()
+    except Exception:
+        return date.today()
+
+# Wczytanie danych
 df_strazacy = read_sheet("Strazacy", ["imie_nazwisko"])
 df_strazacy = df_strazacy[df_strazacy["imie_nazwisko"].astype(str).str.strip() != ""]
 lista_strazakow = sorted(df_strazacy["imie_nazwisko"].astype(str).unique().tolist())
 
 df_wyjazdy = read_sheet("Wyjazdy", COLS_WYJAZDY)
 
-st.title("🚒 Dziennik Wyjazdów OSP (BIP)")
+if "edit_idx" not in st.session_state:
+    st.session_state["edit_idx"] = None
 
-tab1, tab2, tab3, tab4 = st.tabs([
+st.title("🚒 Dziennik wyjazdów OSP KSRG Stara Rozedranka")
+
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "➕ Nowy wyjazd",
     "🕒 Uzupełnij po kwartale",
+    "🏆 Rankingi",
     "👨‍🚒 Baza strażaków",
-    "📊 Podsumowanie i Eksport"
+    "📊 Wyjazdy i Eksport"
 ])
 
 # --- ZAKŁADKA 1: NOWY WYJAZD ---
 with tab1:
     st.subheader("Karta wyjazdowa")
+    sugerowany_nr = podpowiedz_kolejny_numer(df_wyjazdy)
+
     with st.form("form_wyjazd", clear_on_submit=True):
         col1, col2, col3 = st.columns(3)
         with col1:
-            nr_wyjazdu = st.text_input("Numer wyjazdu", placeholder="np. 65/2026")
+            nr_wyjazdu = st.text_input("Numer wyjazdu", value=sugerowany_nr)
             data_wyjazdu = st.date_input("Data", value=date.today())
             rodzaj = st.selectbox("Rodzaj zdarzenia", options=RODZAJE_ZDARZEN)
         with col2:
@@ -123,7 +168,7 @@ with tab1:
 
         obsada = st.multiselect("Obsada wozu", options=lista_strazakow)
 
-        st.caption("Jeśli masz już potwierdzenie z gminy, możesz wpisać od razu:")
+        st.caption("Jeśli wpiszesz godzinę zaalarmowania i wyjazdu, aplikacja policzy czas wyjazdu z remizy. Jeśli wpiszesz też powrót, policzy czas całej akcji.")
         c4, c5 = st.columns(2)
         with c4:
             godz_wyjazdu = st.text_input("Godzina wyjazdu (GG:MM)", value="")
@@ -140,23 +185,29 @@ with tab1:
                     if wynik is not None:
                         czas_min = wynik
 
+                czas_wyjazdu_min = oblicz_czas_min(godz_alarmu, godz_wyjazdu)
+
                 nowy = pd.DataFrame([{
-                    "nr_wyjazdu": nr_wyjazdu,
+                    "nr_wyjazdu": nr_wyjazdu.strip(),
                     "data": data_wyjazdu.strftime("%Y-%m-%d"),
-                    "godz_alarmu": godz_alarmu,
-                    "miejscowosc": miejscowosc,
-                    "sily_srodki": sily_srodki,
+                    "godz_alarmu": godz_alarmu.strip(),
+                    "miejscowosc": miejscowosc.strip(),
+                    "sily_srodki": sily_srodki.strip(),
                     "rodzaj_zdarzenia": rodzaj,
-                    "godz_wyjazdu": godz_wyjazdu,
-                    "godz_powrotu": godz_powrotu,
+                    "godz_wyjazdu": godz_wyjazdu.strip(),
+                    "godz_powrotu": godz_powrotu.strip(),
                     "czas_min": czas_min,
                     "kwartal": oblicz_kwartal(data_wyjazdu),
-                    "uwagi": uwagi,
+                    "uwagi": uwagi.strip(),
                     "obsada": ", ".join(obsada)
                 }])
                 updated = pd.concat([df_wyjazdy, nowy], ignore_index=True)
                 save_sheet("Wyjazdy", updated)
-                st.success(f"Zapisano wyjazd nr {nr_wyjazdu}!")
+
+                msg = f"Zapisano wyjazd nr {nr_wyjazdu}!"
+                if czas_wyjazdu_min is not None:
+                    msg += f" Czas wyjazdu od alarmu: {czas_wyjazdu_min} min."
+                st.success(msg)
                 st.rerun()
 
 # --- ZAKŁADKA 2: UZUPEŁNIANIE PO KWARTALE ---
@@ -177,7 +228,7 @@ with tab2:
         idx = opcje[wybrany_opis]
         wiersz = df_wyjazdy.loc[idx]
 
-        st.write(f"Zaalarmowanie: {wiersz['godz_alarmu']} | Obsada: {wiersz['obsada']}")
+        st.write(f"**Zaalarmowanie:** {wiersz['godz_alarmu']} | **Obsada:** {wiersz['obsada']}")
 
         with st.form("form_uzupelnij"):
             c1, c2 = st.columns(2)
@@ -191,15 +242,78 @@ with tab2:
                 if minuty is None:
                     st.error("Wpisz godziny w formacie GG:MM (np. 18:05).")
                 else:
-                    df_wyjazdy.at[idx, "godz_wyjazdu"] = g_wyj
-                    df_wyjazdy.at[idx, "godz_powrotu"] = g_pow
+                    df_wyjazdy.at[idx, "godz_wyjazdu"] = g_wyj.strip()
+                    df_wyjazdy.at[idx, "godz_powrotu"] = g_pow.strip()
                     df_wyjazdy.at[idx, "czas_min"] = minuty
                     save_sheet("Wyjazdy", df_wyjazdy)
-                    st.success(f"Zapisano! Czas trwania akcji: {format_czas(minuty)}")
+                    czas_do_wyjazdu = oblicz_czas_min(wiersz["godz_alarmu"], g_wyj)
+                    info_extra = f" | Czas wyjazdu od alarmu: {czas_do_wyjazdu} min" if czas_do_wyjazdu is not None else ""
+                    st.success(f"Zapisano! Czas trwania akcji: {format_czas(minuty)}{info_extra}")
                     st.rerun()
 
-# --- ZAKŁADKA 3: BAZA STRAŻAKÓW ---
+# --- ZAKŁADKA 3: RANKINGI ---
 with tab3:
+    st.subheader("🏆 Statystyki i rankingi")
+    if df_wyjazdy.empty:
+        st.info("Brak zapisanych wyjazdów do wygenerowania rankingów.")
+    else:
+        kwartaly_r = ["Wszystkie"] + sorted(df_wyjazdy["kwartal"].dropna().astype(str).unique().tolist())
+        wybrany_qr = st.selectbox("Filtruj rankingi po kwartale:", kwartaly_r, key="filtr_ranking")
+
+        dane_r = df_wyjazdy.copy()
+        if wybrany_qr != "Wszystkie":
+            dane_r = dane_r[dane_r["kwartal"] == wybrany_qr]
+
+        # 1. Podział na kategorie zdarzeń
+        st.markdown("### 📊 Wyjazdy według kategorii")
+        kategorie_count = dane_r["rodzaj_zdarzenia"].fillna("Brak").value_counts().reset_index()
+        kategorie_count.columns = ["Kategoria zdarzenia", "Liczba wyjazdów"]
+        st.dataframe(kategorie_count, use_container_width=True, hide_index=True)
+
+        # Liczenie na strażaka
+        liczba_wyjazdow_strazak = {}
+        suma_minut_strazak = {}
+
+        for _, r in dane_r.iterrows():
+            obs = str(r["obsada"] or "")
+            osoby = [o.strip() for o in obs.split(",") if o.strip()]
+            try:
+                mins = int(float(r["czas_min"]))
+            except Exception:
+                mins = 0
+
+            for osoba in osoby:
+                liczba_wyjazdow_strazak[osoba] = liczba_wyjazdow_strazak.get(osoba, 0) + 1
+                suma_minut_strazak[osoba] = suma_minut_strazak.get(osoba, 0) + mins
+
+        col_r1, col_r2 = st.columns(2)
+
+        with col_r1:
+            st.markdown("### 🥇 Ranking: najwięcej wyjazdów")
+            if liczba_wyjazdow_strazak:
+                df_rank_wyj = pd.DataFrame([
+                    {"Strażak": k, "Liczba wyjazdów": v}
+                    for k, v in sorted(liczba_wyjazdow_strazak.items(), key=lambda x: x[1], reverse=True)
+                ])
+                df_rank_wyj.insert(0, "Miejsce", range(1, len(df_rank_wyj) + 1))
+                st.dataframe(df_rank_wyj, use_container_width=True, hide_index=True)
+            else:
+                st.info("Brak przypisanych obsad.")
+
+        with col_r2:
+            st.markdown("### ⏱️ Ranking: najwięcej czasu na akcji")
+            if suma_minut_strazak:
+                df_rank_czas = pd.DataFrame([
+                    {"Strażak": k, "Minuty": v, "Czas łączny": format_czas(v)}
+                    for k, v in sorted(suma_minut_strazak.items(), key=lambda x: x[1], reverse=True)
+                ])
+                df_rank_czas.insert(0, "Miejsce", range(1, len(df_rank_czas) + 1))
+                st.dataframe(df_rank_czas, use_container_width=True, hide_index=True)
+            else:
+                st.info("Brak policzonych minut.")
+
+# --- ZAKŁADKA 4: BAZA STRAŻAKÓW ---
+with tab4:
     st.subheader("Baza strażaków (imię i nazwisko)")
     with st.form("form_strazak", clear_on_submit=True):
         nowy_strazak = st.text_input("Imię i nazwisko")
@@ -219,7 +333,7 @@ with tab3:
                 st.rerun()
 
     st.divider()
-    st.write(f"Liczba strażaków w bazie: {len(lista_strazakow)}")
+    st.write(f"**Liczba strażaków w bazie:** {len(lista_strazakow)}")
     st.dataframe(df_strazacy, use_container_width=True, hide_index=True)
 
     if lista_strazakow:
@@ -230,12 +344,78 @@ with tab3:
             st.success(f"Usunięto: {do_usuniecia}")
             st.rerun()
 
-# --- ZAKŁADKA 4: PODSUMOWANIE I EKSPORT ---
-with tab4:
+# --- ZAKŁADKA 5: WYJAZDY, EDYCJA, USUWANIE I EKSPORT ---
+with tab5:
     st.subheader("Zestawienie wyjazdów")
     if df_wyjazdy.empty:
         st.info("Brak zapisanych wyjazdów.")
     else:
+        # Tryb edycji konkretnego wyjazdu
+        if st.session_state["edit_idx"] is not None and st.session_state["edit_idx"] in df_wyjazdy.index:
+            e_idx = st.session_state["edit_idx"]
+            e_row = df_wyjazdy.loc[e_idx]
+            st.markdown(f"### ✏️ Edycja wyjazdu: **{e_row['nr_wyjazdu']}**")
+
+            with st.form("form_edycja"):
+                ec1, ec2, ec3 = st.columns(3)
+                with ec1:
+                    e_nr = st.text_input("Numer wyjazdu", value=str(e_row["nr_wyjazdu"]))
+                    e_data = st.date_input("Data", value=parse_date_safe(e_row["data"]))
+                    akt_rodzaj = str(e_row["rodzaj_zdarzenia"])
+                    r_index = RODZAJE_ZDARZEN.index(akt_rodzaj) if akt_rodzaj in RODZAJE_ZDARZEN else 0
+                    e_rodzaj = st.selectbox("Rodzaj zdarzenia", options=RODZAJE_ZDARZEN, index=r_index)
+                with ec2:
+                    e_alarm = st.text_input("Godzina zaalarmowania (GG:MM)", value=str(e_row["godz_alarmu"]))
+                    e_miejsc = st.text_input("Miejscowość", value=str(e_row["miejscowosc"]))
+                with ec3:
+                    e_sily = st.text_input("Siły i środki", value=str(e_row["sily_srodki"]))
+                    e_uwagi = st.text_input("Uwagi", value=str(e_row["uwagi"]))
+
+                akt_obsada = [o.strip() for o in str(e_row["obsada"] or "").split(",") if o.strip()]
+                wszystkie_opcje = sorted(list(set(lista_strazakow + akt_obsada)))
+                e_obsada = st.multiselect("Obsada wozu", options=wszystkie_opcje, default=akt_obsada)
+
+                ec4, ec5 = st.columns(2)
+                with ec4:
+                    e_wyj = st.text_input("Godzina wyjazdu (GG:MM)", value=str(e_row["godz_wyjazdu"]))
+                with ec5:
+                    e_pow = st.text_input("Godzina powrotu (GG:MM)", value=str(e_row["godz_powrotu"]))
+
+                b1, b2 = st.columns(2)
+                with b1:
+                    zapisz_ed = st.form_submit_button("💾 Zapisz zmiany", type="primary")
+                with b2:
+                    anuluj_ed = st.form_submit_button("Anuluj")
+
+                if zapisz_ed:
+                    czas_min = ""
+                    if e_wyj and e_pow:
+                        w = oblicz_czas_min(e_wyj, e_pow)
+                        if w is not None:
+                            czas_min = w
+                    df_wyjazdy.at[e_idx, "nr_wyjazdu"] = e_nr.strip()
+                    df_wyjazdy.at[e_idx, "data"] = e_data.strftime("%Y-%m-%d")
+                    df_wyjazdy.at[e_idx, "godz_alarmu"] = e_alarm.strip()
+                    df_wyjazdy.at[e_idx, "miejscowosc"] = e_miejsc.strip()
+                    df_wyjazdy.at[e_idx, "sily_srodki"] = e_sily.strip()
+                    df_wyjazdy.at[e_idx, "rodzaj_zdarzenia"] = e_rodzaj
+                    df_wyjazdy.at[e_idx, "godz_wyjazdu"] = e_wyj.strip()
+                    df_wyjazdy.at[e_idx, "godz_powrotu"] = e_pow.strip()
+                    df_wyjazdy.at[e_idx, "czas_min"] = czas_min
+                    df_wyjazdy.at[e_idx, "kwartal"] = oblicz_kwartal(e_data)
+                    df_wyjazdy.at[e_idx, "uwagi"] = e_uwagi.strip()
+                    df_wyjazdy.at[e_idx, "obsada"] = ", ".join(e_obsada)
+                    save_sheet("Wyjazdy", df_wyjazdy)
+                    st.session_state["edit_idx"] = None
+                    st.success("Zaktualizowano wyjazd!")
+                    st.rerun()
+
+                if anuluj_ed:
+                    st.session_state["edit_idx"] = None
+                    st.rerun()
+
+            st.divider()
+
         kwartaly = ["Wszystkie"] + sorted(df_wyjazdy["kwartal"].dropna().astype(str).unique().tolist())
         wybrany_q = st.selectbox("Filtruj po kwartale:", kwartaly)
 
@@ -243,28 +423,40 @@ with tab4:
         if wybrany_q != "Wszystkie":
             widok = widok[widok["kwartal"] == wybrany_q]
 
-        widok["czas_czytelny"] = widok["czas_min"].apply(format_czas)
+        widok["czas_wyjazdu_min"] = widok.apply(
+            lambda r: oblicz_czas_min(r["godz_alarmu"], r["godz_wyjazdu"]), axis=1
+        )
+        widok["czas_wyjazdu_min"] = widok["czas_wyjazdu_min"].apply(
+            lambda x: f"{int(x)} min" if pd.notna(x) else ""
+        )
+        widok["czas_akcji"] = widok["czas_min"].apply(format_czas)
+
         st.metric("Liczba wyjazdów", len(widok))
-        st.dataframe(widok, use_container_width=True, hide_index=True)
 
-        st.subheader("Suma czasu akcji na strażaka")
-        suma_strazak = {}
-        for _, r in widok.iterrows():
-            try:
-                mins = int(float(r["czas_min"]))
-            except Exception:
-                continue
-            obs = str(r["obsada"] or "")
-            for osoba in [o.strip() for o in obs.split(",") if o.strip()]:
-                suma_strazak[osoba] = suma_strazak.get(osoba, 0) + mins
+        # Lista zdarzeń z przyciskami Edytuj i Usuń
+        for idx, row in widok.iloc[::-1].iterrows():
+            with st.container(border=True):
+                c_info, c_edit, c_del = st.columns([5, 1.2, 1])
+                with c_info:
+                    wyjazd_info = f" | Wyjazd po alarmie: **{row['czas_wyjazdu_min']}**" if row['czas_wyjazdu_min'] else ""
+                    akcja_info = f" | Czas akcji: **{row['czas_akcji']}**" if row['czas_akcji'] else ""
+                    st.markdown(
+                        f"**{row['nr_wyjazdu']}** | {row['data']} | **{row['miejscowosc']}** — {row['rodzaj_zdarzenia']}  \n"
+                        f"Alarm: {row['godz_alarmu']} | Wyjazd: {row['godz_wyjazdu']} | Powrót: {row['godz_powrotu']}{wyjazd_info}{akcja_info}  \n"
+                        f"Obsada: {row['obsada'] or '—'}"
+                    )
+                with c_edit:
+                    if st.button("✏️ Edytuj", key=f"edit_{idx}", use_container_width=True):
+                        st.session_state["edit_idx"] = idx
+                        st.rerun()
+                with c_del:
+                    if st.button("🗑️", key=f"del_{idx}", help="Usuń wyjazd", use_container_width=True):
+                        updated_df = df_wyjazdy.drop(index=idx).reset_index(drop=True)
+                        save_sheet("Wyjazdy", updated_df)
+                        st.success(f"Usunięto wyjazd {row['nr_wyjazdu']}.")
+                        st.rerun()
 
-        if suma_strazak:
-            df_suma = pd.DataFrame([
-                {"Strażak": k, "Minuty": v, "Czas": format_czas(v)}
-                for k, v in sorted(suma_strazak.items(), key=lambda x: x[1], reverse=True)
-            ])
-            st.dataframe(df_suma, use_container_width=True, hide_index=True)
-
+        st.divider()
         col_d1, col_d2 = st.columns(2)
         with col_d1:
             csv = widok.to_csv(index=False).encode("utf-8-sig")
