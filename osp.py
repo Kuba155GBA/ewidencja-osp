@@ -1003,4 +1003,31 @@ elif wybrana_sekcja == "📊 Wyjazdy i Eksport":
         st.divider()
         col_d1, col_d2 = st.columns(2)
         with col_d1:
-            csv = widok.to_csv(index=False, sep=";").encode("utf-8-
+            csv = widok.to_csv(index=False, sep=";").encode("utf-8-sig")
+            st.download_button(
+                "📥 Pobierz jako CSV (otwiera się w Excelu)",
+                data=csv,
+                file_name=f"wyjazdy_osp_{wybrany_q.replace(' ', '_')}.csv",
+                mime="text/csv",
+                use_container_width=True
+            )
+        with col_d2:
+            excel_ok = False
+            for silnik in ("xlsxwriter", "openpyxl"):
+                try:
+                    buf = BytesIO()
+                    with pd.ExcelWriter(buf, engine=silnik) as writer:
+                        widok.to_excel(writer, index=False, sheet_name="Wyjazdy")
+                    st.download_button(
+                        "📥 Pobierz jako Excel (.xlsx)",
+                        data=buf.getvalue(),
+                        file_name=f"wyjazdy_osp_{wybrany_q.replace(' ', '_')}.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        use_container_width=True
+                    )
+                    excel_ok = True
+                    break
+                except ModuleNotFoundError:
+                    continue
+            if not excel_ok:
+                st.info("Użyj przycisku obok (CSV z separatorem `;` — otwiera się od razu w polskim Excelu w kolumnach).")
