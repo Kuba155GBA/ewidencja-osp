@@ -497,6 +497,8 @@ df_wyjazdy = read_sheet("Wyjazdy", COLS_WYJAZDY)
 
 if "edit_idx" not in st.session_state:
     st.session_state["edit_idx"] = None
+if "delete_idx" not in st.session_state:
+    st.session_state["delete_idx"] = None
 
 # --- MENU BOCZNE ---
 st.sidebar.markdown("## 🚒 Menu OSP")
@@ -1005,24 +1007,47 @@ elif wybrana_sekcja == "📊 Wyjazdy i Eksport":
             with st.container(border=True):
                 c_info, c_edit, c_del = st.columns([5, 1.2, 1])
                 with c_info:
-                    wyjazd_info = f" | Wyjazd po alarmie: **{row['czas_wyjazdu_min']}**" if row['czas_wyjazdu_min'] else ""
-                    akcja_info = f" | Czas akcji: **{row['czas_akcji']}**" if row['czas_akcji'] else ""
-                    st.markdown(
-                        f"**{row['nr_wyjazdu']}** | {row['data']} | **{row['miejscowosc']}** — {row['rodzaj_zdarzenia']}  \n"
-                        f"Obsada: {row['obsada'] or '—'}  \n"
-                        f"Siły i środki: {row['sily_srodki'] or '—'}  \n"
-                        f"Alarm: {row['godz_alarmu']} | Wyjazd: {row['godz_wyjazdu']} | Powrót: {row['godz_powrotu']}{wyjazd_info}{akcja_info}"
-                    )
+                    wyjazd_info = f"  |  <span style='color:#ffab40;'>Wyjazd po alarmie:</span> <b>{row['czas_wyjazdu_min']}</b>" if row['czas_wyjazdu_min'] else ""
+                    akcja_info = f"  |  <span style='color:#69f0ae;'>Czas akcji:</span> <b>{row['czas_akcji']}</b>" if row['czas_akcji'] else ""
+                    st.markdown(f"""
+                    <div style="font-size:1.1rem; font-weight:800; color:#ffffff; margin-bottom:6px; border-bottom:1px solid #333; padding-bottom:4px;">
+                        <span style="color:#ff5252;">{row['nr_wyjazdu']}</span>  |  {row['data']}  |  {row['miejscowosc']}
+                    </div>
+                    <div style="line-height:1.65; font-size:0.95rem;">
+                        <span style="color:#ffb74d; font-weight:700;">Rodzaj zdarzenia:</span> <b>{row['rodzaj_zdarzenia']}</b><br>
+                        <span style="color:#64b5f6; font-weight:700;">Obsada:</span> {row['obsada'] or '—'}<br>
+                        <span style="color:#e57373; font-weight:700;">Siły i środki:</span> {row['sily_srodki'] or '—'}<br>
+                        <span style="color:#b0bec5; font-weight:700;">Czasy:</span>
+                        Alarm: <b>{row['godz_alarmu'] or '—'}</b>  | 
+                        Wyjazd: <b>{row['godz_wyjazdu'] or '—'}</b>  | 
+                        Powrót: <b>{row['godz_powrotu'] or '—'}</b>{wyjazd_info}{akcja_info}
+                    </div>
+                    """, unsafe_allow_html=True)
                 with c_edit:
                     if st.button("✏️ Edytuj", key=f"edit_{idx}", use_container_width=True):
                         st.session_state["edit_idx"] = idx
+                        st.session_state["delete_idx"] = None
                         st.rerun()
                 with c_del:
                     if st.button("🗑️", key=f"del_{idx}", help="Usuń wyjazd", use_container_width=True):
-                        updated_df = df_wyjazdy.drop(index=idx).reset_index(drop=True)
-                        save_sheet("Wyjazdy", updated_df)
-                        st.success(f"Usunięto wyjazd {row['nr_wyjazdu']}.")
+                        st.session_state["delete_idx"] = idx
                         st.rerun()
+
+                # Drugie potwierdzenie przed usunięciem
+                if st.session_state["delete_idx"] == idx:
+                    st.warning(f"Czy na pewno chcesz usunąć wyjazd **{row['nr_wyjazdu']}** ({row['miejscowosc']})?")
+                    cd_tak, cd_nie = st.columns(2)
+                    with cd_tak:
+                        if st.button("✅ Tak, usuń", key=f"confirm_del_{idx}", type="primary", use_container_width=True):
+                            updated_df = df_wyjazdy.drop(index=idx).reset_index(drop=True)
+                            save_sheet("Wyjazdy", updated_df)
+                            st.session_state["delete_idx"] = None
+                            st.success(f"Usunięto wyjazd {row['nr_wyjazdu']}.")
+                            st.rerun()
+                    with cd_nie:
+                        if st.button("❌ Nie, anuluj", key=f"cancel_del_{idx}", use_container_width=True):
+                            st.session_state["delete_idx"] = None
+                            st.rerun()
 
         st.divider()
         col_d1, col_d2 = st.columns(2)
