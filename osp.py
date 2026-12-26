@@ -11,6 +11,76 @@ st.set_page_config(
     layout="wide"
 )
 
+# --- MOTYW STRAŻACKI (CZARNO-CZERWONY) ---
+st.markdown("""
+<style>
+    /* Główne tło aplikacji */
+    .stApp {
+        background-color: #0d0d0d;
+        color: #f5f5f5;
+    }
+    /* Zakładki (Tabs) */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+        background-color: #161616;
+        padding: 8px;
+        border-radius: 10px;
+        border: 1px solid #333;
+    }
+    .stTabs [data-baseweb="tab"] {
+        background-color: #242424;
+        color: #ffffff !important;
+        border-radius: 8px;
+        padding: 8px 14px;
+        font-weight: 600;
+    }
+    .stTabs [aria-selected="true"] {
+        background-color: #d32f2f !important;
+        color: #ffffff !important;
+    }
+    /* Szary kafelek (panele standardowe) */
+    .kafelek-szary {
+        background-color: #1e1e1e;
+        border: 1px solid #3a3a3a;
+        border-left: 5px solid #d32f2f;
+        border-radius: 10px;
+        padding: 12px 16px;
+        margin-top: 12px;
+        margin-bottom: 8px;
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 1.05rem;
+    }
+    /* Czerwony kafelek z czarną czcionką (Siły i środki) */
+    .kafelek-czerwony {
+        background-color: #e53935;
+        border: 2px solid #ff5252;
+        border-radius: 10px;
+        padding: 12px 16px;
+        margin-top: 12px;
+        margin-bottom: 8px;
+        color: #000000 !important;
+        font-weight: 800;
+        font-size: 1.1rem;
+    }
+    /* Przyciski */
+    .stButton > button[kind="primary"] {
+        background-color: #d32f2f !important;
+        color: #ffffff !important;
+        border: none !important;
+        font-weight: 700;
+        border-radius: 8px;
+    }
+    .stButton > button[kind="primary"]:hover {
+        background-color: #b71c1c !important;
+    }
+    /* Nagłówki i etykiety */
+    h1, h2, h3, label, .stMarkdown p {
+        color: #f5f5f5;
+    }
+</style>
+""", unsafe_allow_html=True)
+
 # --- LOGOWANIE NA HASŁO Z st.secrets ---
 def check_password():
     if "authenticated" not in st.session_state:
@@ -21,7 +91,7 @@ def check_password():
 
     st.title("🚒 Dziennik wyjazdów OSP KSRG Stara Rozedranka")
     pwd = st.text_input("Podaj hasło dostępu:", type="password")
-    if st.button("Zaloguj"):
+    if st.button("Zaloguj", type="primary"):
         if pwd == st.secrets["app_password"]:
             st.session_state["authenticated"] = True
             st.rerun()
@@ -49,8 +119,13 @@ RODZAJE_ZDARZEN = [
     "C / INNE - Ćwiczenia / inne"
 ]
 
+NAJCZESCIEJ_UZYWANE = [
+    "OSP KSRG Rozedranka Stara",
+    "JRG Sokółka",
+    "Policja",
+]
+
 DOMYSLNE_JEDNOSTKI = [
-    # Najczęściej używane / PSP i służby współdziałające
     "JRG Sokółka",
     "PJRG Sokółka w Dąbrowie Białostockiej",
     "Policja",
@@ -112,11 +187,12 @@ DOMYSLNE_JEDNOSTKI = [
     "OSP Kamienna Stara",
 ]
 
-NAJCZESCIEJ_UZYWANE = [
-    "OSP KSRG Rozedranka Stara",
-    "JRG Sokółka",
-    "Policja",
-]
+def posortuj_jednostki(lista: list) -> list:
+    """Umieszcza 3 najczęściej używane jednostki na samej górze listy rozwijanej."""
+    unikalne = sorted(list(set([str(x).strip() for x in lista if str(x).strip()])))
+    top = [x for x in NAJCZESCIEJ_UZYWANE if x in unikalne]
+    reszta = [x for x in unikalne if x not in top]
+    return top + reszta
 
 def read_sheet(sheet_name: str, expected_cols: list) -> pd.DataFrame:
     resp = requests.get(SCRIPT_URL, params={"sheet": sheet_name}, timeout=20)
@@ -219,20 +295,17 @@ lista_strazakow = sorted(df_strazacy["imie_nazwisko"].astype(str).unique().tolis
 df_jednostki = read_sheet("Jednostki", ["nazwa_jednostki"])
 df_jednostki = df_jednostki[df_jednostki["nazwa_jednostki"].astype(str).str.strip() != ""]
 if df_jednostki.empty:
-    lista_jednostek_init = sorted(list(set(DOMYSLNE_JEDNOSTKI)))
-    df_jednostki = pd.DataFrame({"nazwa_jednostki": lista_jednostek_init})
+    df_jednostki = pd.DataFrame({"nazwa_jednostki": sorted(list(set(DOMYSLNE_JEDNOSTKI)))})
     try:
         save_sheet("Jednostki", df_jednostki)
     except Exception:
         pass
-lista_jednostek = sorted(df_jednostki["nazwa_jednostki"].astype(str).unique().tolist())
+lista_jednostek = posortuj_jednostki(df_jednostki["nazwa_jednostki"].astype(str).tolist())
 
 df_wyjazdy = read_sheet("Wyjazdy", COLS_WYJAZDY)
 
 if "edit_idx" not in st.session_state:
     st.session_state["edit_idx"] = None
-if "nowy_jednostki_wybor" not in st.session_state:
-    st.session_state["nowy_jednostki_wybor"] = []
 
 st.title("🚒 Dziennik wyjazdów OSP KSRG Stara Rozedranka")
 
@@ -247,84 +320,90 @@ tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
 
 # --- ZAKŁADKA 1: NOWY WYJAZD ---
 with tab1:
-    st.subheader("Karta wyjazdowa")
     sugerowany_nr = podpowiedz_kolejny_numer(df_wyjazdy)
 
-    with st.expander("➕ Nie ma jakiejś jednostki na liście? Dodaj ją tutaj (np. OSP spoza powiatu)"):
-        cd1, cd2 = st.columns([3, 1])
-        with cd1:
-            nowa_jed_szybko = st.text_input("Nazwa nowej jednostki", placeholder="np. OSP Czarna Białostocka", key="szybka_jed")
-        with cd2:
-            st.write("")
-            if st.button("Dodaj do bazy", key="btn_szybka_jed", use_container_width=True):
-                nj = nowa_jed_szybko.strip()
-                if not nj:
-                    st.warning("Wpisz nazwę jednostki.")
-                elif nj in lista_jednostek:
-                    st.info("Ta jednostka jest już w bazie.")
-                else:
-                    updated_j = pd.concat(
-                        [df_jednostki, pd.DataFrame([{"nazwa_jednostki": nj}])],
-                        ignore_index=True
+    # PANEL 1: Dane podstawowe (szary kafelek)
+    st.markdown('<div class="kafelek-szary">📋 DANE PODSTAWOWE ZDARZENIA</div>', unsafe_allow_html=True)
+    with st.container(border=True):
+        col1, col2 = st.columns(2)
+        with col1:
+            nr_wyjazdu = st.text_input("Numer wyjazdu", value=sugerowany_nr, key="nowy_nr")
+            data_wyjazdu = st.date_input("Data", value=date.today(), key="nowy_data")
+            rodzaj = st.selectbox("Rodzaj zdarzenia", options=RODZAJE_ZDARZEN, key="nowy_rodzaj")
+        with col2:
+            miejscowosc = st.text_input("Miejscowość", key="nowy_miejsc")
+            uwagi = st.text_input("Uwagi (opcjonalnie)", key="nowy_uwagi")
+
+    # PANEL 2: Czasy (szary kafelek)
+    st.markdown('<div class="kafelek-szary">⏱️ CZASY (ALARM / WYJAZD / POWRÓT)</div>', unsafe_allow_html=True)
+    with st.container(border=True):
+        ct1, ct2, ct3 = st.columns(3)
+        with ct1:
+            godz_alarmu = st.text_input("Godzina zaalarmowania (GG:MM)", placeholder="np. 14:25", key="nowy_alarm")
+        with ct2:
+            godz_wyjazdu = st.text_input("Godzina wyjazdu (GG:MM)", value="", key="nowy_wyj")
+        with ct3:
+            godz_powrotu = st.text_input("Godzina powrotu (GG:MM)", value="", key="nowy_pow")
+        st.caption("Jeśli wpiszesz alarm i wyjazd, policzymy czas wyjazdu z remizy. Jeśli wpiszesz też powrót, policzymy czas całej akcji.")
+
+    # PANEL 3: Obsada wozu (NAJPIERW obsada!)
+    st.markdown('<div class="kafelek-szary">👨‍🚒 OBSADA WOZU</div>', unsafe_allow_html=True)
+    with st.container(border=True):
+        obsada = st.multiselect(
+            "Wybierz strażaków jadących na akcję:",
+            options=lista_strazakow,
+            placeholder="Kliknij, aby wybrać strażaków...",
+            key="nowy_obsada"
+        )
+
+    # PANEL 4: Siły i środki (CZERWONY kafelek z CZARNĄ czcionką!)
+    st.markdown('<div class="kafelek-czerwony">🚒 SIŁY I ŚRODKI NA MIEJSCU ZDARZENIA</div>', unsafe_allow_html=True)
+    with st.container(border=True):
+        wybrane_jednostki = st.multiselect(
+            "Wpisz siły i środki",
+            options=lista_jednostek,
+            placeholder="Wpisz siły i środki (po kliknięciu 3 najczęstsze u góry)",
+            key="nowy_jednostki_wybor"
+        )
+
+        jednostki_z_liczba = []
+        if wybrane_jednostki:
+            cols_j = st.columns(min(len(wybrane_jednostki), 3))
+            for i, jed in enumerate(wybrane_jednostki):
+                with cols_j[i % 3]:
+                    ilosc = st.number_input(
+                        f"Liczba wozów: {jed}",
+                        min_value=1,
+                        max_value=20,
+                        value=1,
+                        step=1,
+                        key=f"ilosc_nowy_{jed}"
                     )
-                    save_sheet("Jednostki", updated_j)
-                    st.success(f"Dodano do stałej bazy: {nj}")
-                    st.rerun()
+                    jednostki_z_liczba.append(f"{jed} ({ilosc})")
 
-    col1, col2, col3 = st.columns(3)
-    with col1:
-        nr_wyjazdu = st.text_input("Numer wyjazdu", value=sugerowany_nr, key="nowy_nr")
-        data_wyjazdu = st.date_input("Data", value=date.today(), key="nowy_data")
-        rodzaj = st.selectbox("Rodzaj zdarzenia", options=RODZAJE_ZDARZEN, key="nowy_rodzaj")
-    with col2:
-        godz_alarmu = st.text_input("Godzina zaalarmowania (GG:MM)", placeholder="np. 14:25", key="nowy_alarm")
-        miejscowosc = st.text_input("Miejscowość", key="nowy_miejsc")
-    with col3:
-        uwagi = st.text_input("Uwagi (opcjonalnie)", key="nowy_uwagi")
+        with st.expander("➕ Nie ma jednostki na liście? Dodaj ją do stałej bazy"):
+            cd1, cd2 = st.columns([3, 1])
+            with cd1:
+                nowa_jed_szybko = st.text_input("Nazwa nowej jednostki", placeholder="np. OSP Czarna Białostocka", key="szybka_jed")
+            with cd2:
+                st.write("")
+                if st.button("Dodaj do bazy", key="btn_szybka_jed", use_container_width=True):
+                    nj = nowa_jed_szybko.strip()
+                    if not nj:
+                        st.warning("Wpisz nazwę jednostki.")
+                    elif nj in lista_jednostek:
+                        st.info("Ta jednostka jest już w bazie.")
+                    else:
+                        updated_j = pd.concat(
+                            [df_jednostki, pd.DataFrame([{"nazwa_jednostki": nj}])],
+                            ignore_index=True
+                        )
+                        save_sheet("Jednostki", updated_j)
+                        st.success(f"Dodano do stałej bazy: {nj}")
+                        st.rerun()
 
-    # Wybór sił i środków + 3 szybkie przyciski + liczba wozów
-    st.markdown("**Siły i środki na miejscu**")
-    st.caption("Szybkie dodawanie najczęściej używanych:")
-    q_cols = st.columns(len(NAJCZESCIEJ_UZYWANE))
-    for i, nazwa_q in enumerate(NAJCZESCIEJ_UZYWANE):
-        with q_cols[i]:
-            if st.button(f"+ {nazwa_q}", key=f"quick_{i}", use_container_width=True):
-                if nazwa_q in lista_jednostek and nazwa_q not in st.session_state["nowy_jednostki_wybor"]:
-                    st.session_state["nowy_jednostki_wybor"].append(nazwa_q)
-                    st.rerun()
-
-    wybrane_jednostki = st.multiselect(
-        "Wybierz lub zacznij wpisywać nazwę jednostki (podpowiada w trakcie pisania):",
-        options=lista_jednostek,
-        placeholder="Zacznij wpisywać np. JRG, OSP, Pol...",
-        key="nowy_jednostki_wybor"
-    )
-
-    jednostki_z_liczba = []
-    if wybrane_jednostki:
-        cols_j = st.columns(min(len(wybrane_jednostki), 3))
-        for i, jed in enumerate(wybrane_jednostki):
-            with cols_j[i % 3]:
-                ilosc = st.number_input(
-                    f"Liczba wozów: {jed}",
-                    min_value=1,
-                    max_value=20,
-                    value=1,
-                    step=1,
-                    key=f"ilosc_nowy_{jed}"
-                )
-                jednostki_z_liczba.append(f"{jed} ({ilosc})")
-
-    obsada = st.multiselect("Obsada wozu", options=lista_strazakow, key="nowy_obsada")
-
-    st.caption("Jeśli wpiszesz godzinę zaalarmowania i wyjazdu, aplikacja policzy czas wyjazdu z remizy. Jeśli wpiszesz też powrót, policzy czas całej akcji.")
-    c4, c5 = st.columns(2)
-    with c4:
-        godz_wyjazdu = st.text_input("Godzina wyjazdu (GG:MM)", value="", key="nowy_wyj")
-    with c5:
-        godz_powrotu = st.text_input("Godzina powrotu (GG:MM)", value="", key="nowy_pow")
-
-    if st.button("Zapisz wyjazd", type="primary"):
+    st.write("")
+    if st.button("💾 ZAPISZ WYJAZD", type="primary", use_container_width=True):
         if not nr_wyjazdu or not miejscowosc:
             st.warning("Wpisz przynajmniej numer wyjazdu i miejscowość.")
         else:
@@ -354,7 +433,6 @@ with tab1:
             updated = pd.concat([df_wyjazdy, nowy], ignore_index=True)
             save_sheet("Wyjazdy", updated)
 
-            st.session_state["nowy_jednostki_wybor"] = []
             msg = f"Zapisano wyjazd nr {nr_wyjazdu}!"
             if czas_wyjazdu_min is not None:
                 msg += f" Czas wyjazdu od alarmu: {czas_wyjazdu_min} min."
@@ -363,7 +441,7 @@ with tab1:
 
 # --- ZAKŁADKA 2: UZUPEŁNIANIE PO KWARTALE ---
 with tab2:
-    st.subheader("Wyjazdy bez wpisanej godziny powrotu")
+    st.markdown('<div class="kafelek-szary">🕒 WYJAZDY BEZ WPISANEJ GODZINY POWROTU</div>', unsafe_allow_html=True)
     brakujace = df_wyjazdy[
         df_wyjazdy["godz_powrotu"].isna() | (df_wyjazdy["godz_powrotu"].astype(str).str.strip() == "")
     ]
@@ -404,7 +482,7 @@ with tab2:
 
 # --- ZAKŁADKA 3: RANKINGI ---
 with tab3:
-    st.subheader("🏆 Statystyki i rankingi")
+    st.markdown('<div class="kafelek-szary">🏆 STATYSTYKI I RANKINGI</div>', unsafe_allow_html=True)
     if df_wyjazdy.empty:
         st.info("Brak zapisanych wyjazdów do wygenerowania rankingów.")
     else:
@@ -463,10 +541,10 @@ with tab3:
 
 # --- ZAKŁADKA 4: BAZA STRAŻAKÓW ---
 with tab4:
-    st.subheader("Baza strażaków (imię i nazwisko)")
+    st.markdown('<div class="kafelek-szary">👨‍🚒 BAZA STRAŻAKÓW (IMIĘ I NAZWISKO)</div>', unsafe_allow_html=True)
     with st.form("form_strazak", clear_on_submit=True):
         nowy_strazak = st.text_input("Imię i nazwisko")
-        if st.form_submit_button("Dodaj do bazy"):
+        if st.form_submit_button("Dodaj do bazy", type="primary"):
             imie = nowy_strazak.strip()
             if not imie:
                 st.warning("Wpisz imię i nazwisko.")
@@ -495,7 +573,7 @@ with tab4:
 
 # --- ZAKŁADKA 5: BAZA JEDNOSTEK ---
 with tab5:
-    st.subheader("Baza sił i środków (jednostki i służby)")
+    st.markdown('<div class="kafelek-czerwony">🚒 BAZA SIŁ I ŚRODKÓW (JEDNOSTKI I SŁUŻBY)</div>', unsafe_allow_html=True)
 
     if st.button("🔄 Przywróć oficjalną listę (KP PSP Sokółka + służby)"):
         df_reset = pd.DataFrame({"nazwa_jednostki": sorted(list(set(DOMYSLNE_JEDNOSTKI)))})
@@ -505,7 +583,7 @@ with tab5:
 
     with st.form("form_jednostka", clear_on_submit=True):
         nowa_jed = st.text_input("Nazwa nowej jednostki / służby", placeholder="np. OSP Czarna Białostocka")
-        if st.form_submit_button("Dodaj jednostkę do bazy"):
+        if st.form_submit_button("Dodaj jednostkę do bazy", type="primary"):
             nj = nowa_jed.strip()
             if not nj:
                 st.warning("Wpisz nazwę jednostki.")
@@ -534,14 +612,14 @@ with tab5:
 
 # --- ZAKŁADKA 6: WYJAZDY, EDYCJA, USUWANIE I EKSPORT ---
 with tab6:
-    st.subheader("Zestawienie wyjazdów")
+    st.markdown('<div class="kafelek-szary">📊 ZESTAWIENIE WYJAZDÓW</div>', unsafe_allow_html=True)
     if df_wyjazdy.empty:
         st.info("Brak zapisanych wyjazdów.")
     else:
         if st.session_state["edit_idx"] is not None and st.session_state["edit_idx"] in df_wyjazdy.index:
             e_idx = st.session_state["edit_idx"]
             e_row = df_wyjazdy.loc[e_idx]
-            st.markdown(f"### ✏️ Edycja wyjazdu: **{e_row['nr_wyjazdu']}**")
+            st.markdown(f'<div class="kafelek-czerwony">✏️ EDYCJA WYJAZDU: {e_row["nr_wyjazdu"]}</div>', unsafe_allow_html=True)
 
             ec1, ec2, ec3 = st.columns(3)
             with ec1:
@@ -556,8 +634,12 @@ with tab6:
             with ec3:
                 e_uwagi = st.text_input("Uwagi", value=str(e_row["uwagi"]), key="e_uwagi")
 
+            akt_obsada = [o.strip() for o in str(e_row["obsada"] or "").split(",") if o.strip()]
+            wszystkie_opcje = sorted(list(set(lista_strazakow + akt_obsada)))
+            e_obsada = st.multiselect("Obsada wozu", options=wszystkie_opcje, default=akt_obsada, key=f"e_obs_{e_idx}")
+
             akt_sily_dict = parse_sily_srodki(e_row["sily_srodki"])
-            wszystkie_jed_opcje = sorted(list(set(lista_jednostek + list(akt_sily_dict.keys()))))
+            wszystkie_jed_opcje = posortuj_jednostki(lista_jednostek + list(akt_sily_dict.keys()))
             e_jed_wybrane = st.multiselect(
                 "Siły i środki na miejscu:",
                 options=wszystkie_jed_opcje,
@@ -578,10 +660,6 @@ with tab6:
                             key=f"e_ilosc_{e_idx}_{jed}"
                         )
                         e_sily_lista.append(f"{jed} ({e_ilosc})")
-
-            akt_obsada = [o.strip() for o in str(e_row["obsada"] or "").split(",") if o.strip()]
-            wszystkie_opcje = sorted(list(set(lista_strazakow + akt_obsada)))
-            e_obsada = st.multiselect("Obsada wozu", options=wszystkie_opcje, default=akt_obsada, key=f"e_obs_{e_idx}")
 
             ec4, ec5 = st.columns(2)
             with ec4:
@@ -645,9 +723,9 @@ with tab6:
                     akcja_info = f" | Czas akcji: **{row['czas_akcji']}**" if row['czas_akcji'] else ""
                     st.markdown(
                         f"**{row['nr_wyjazdu']}** | {row['data']} | **{row['miejscowosc']}** — {row['rodzaj_zdarzenia']}  \n"
+                        f"Obsada: {row['obsada'] or '—'}  \n"
                         f"Siły i środki: {row['sily_srodki'] or '—'}  \n"
-                        f"Alarm: {row['godz_alarmu']} | Wyjazd: {row['godz_wyjazdu']} | Powrót: {row['godz_powrotu']}{wyjazd_info}{akcja_info}  \n"
-                        f"Obsada: {row['obsada'] or '—'}"
+                        f"Alarm: {row['godz_alarmu']} | Wyjazd: {row['godz_wyjazdu']} | Powrót: {row['godz_powrotu']}{wyjazd_info}{akcja_info}"
                     )
                 with c_edit:
                     if st.button("✏️ Edytuj", key=f"edit_{idx}", use_container_width=True):
