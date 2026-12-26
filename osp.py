@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import pandas as pd
 import requests
 import re
@@ -120,6 +121,35 @@ st.markdown("""
     }
 </style>
 """, unsafe_allow_html=True)
+
+# --- FUNKCJA AUTO-ZWIJANIA BOCZNEGO MENU PO KLIKNIĘCIU ---
+def auto_zwijaj_menu():
+    components.html("""
+        <script>
+        const doc = window.parent.document;
+        const sidebar = doc.querySelector('section[data-testid="stSidebar"]');
+        if (sidebar) {
+            const radios = sidebar.querySelectorAll('div[role="radiogroup"] label, input[type="radio"]');
+            radios.forEach(el => {
+                if (!el.dataset.autocloseAttached) {
+                    el.dataset.autocloseAttached = "true";
+                    el.addEventListener('click', () => {
+                        setTimeout(() => {
+                            const closeBtn = doc.querySelector('button[data-testid="baseButton-headerNoPadding"]')
+                                || doc.querySelector('section[data-testid="stSidebar"] button[kind="header"]')
+                                || doc.querySelector('[data-testid="stSidebarCollapseButton"] button')
+                                || doc.querySelector('button[aria-label="Close sidebar"]')
+                                || doc.querySelector('button[aria-label="Collapse sidebar"]');
+                            if (closeBtn) {
+                                closeBtn.click();
+                            }
+                        }, 150);
+                    });
+                }
+            });
+        }
+        </script>
+    """, height=0, width=0)
 
 # --- LOGOWANIE ---
 def check_password():
@@ -511,6 +541,7 @@ MENU_OPCJE = [
     "📊 Wyjazdy i Eksport"
 ]
 wybrana_sekcja = st.sidebar.radio("Wybierz sekcję:", MENU_OPCJE, label_visibility="collapsed")
+auto_zwijaj_menu()
 
 st.title("🚒 Dziennik wyjazdów OSP KSRG Stara Rozedranka")
 
