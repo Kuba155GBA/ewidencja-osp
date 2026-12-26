@@ -312,6 +312,22 @@ def czysc_godzine(val) -> str:
             return s
     return s
 
+def normalizuj_godzine(val: str) -> str:
+    """Zamienia '0918' -> '09:18', '918' -> '09:18', '9:05' -> '09:05'."""
+    s = czysc_godzine(val)
+    if not s:
+        return ""
+    cyfry = re.sub(r"\D", "", s)
+    if len(cyfry) == 4:
+        return f"{cyfry[:2]}:{cyfry[2:]}"
+    if len(cyfry) == 3:
+        return f"0{cyfry[0]}:{cyfry[1:]}"
+    if ":" in s:
+        parts = s.split(":")
+        if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+            return f"{int(parts[0]):02d}:{int(parts[1]):02d}"
+    return s
+
 def czysc_nr_wyjazdu(val) -> str:
     s = str(val or "").strip().lstrip("'")
     if "T" in s and s.endswith("Z"):
@@ -353,8 +369,6 @@ def read_sheet(sheet_name: str, expected_cols: list) -> pd.DataFrame:
 
 def save_sheet(sheet_name: str, df: pd.DataFrame):
     df_clean = df.fillna("").astype(str).copy()
-    # Dopisuje apostrof przed datami, godzinami i numerami wyjazdów,
-    # żeby Google Sheets NIE zamieniał ich na daty ani nie zmieniał strefy czasowej
     if sheet_name == "Wyjazdy":
         for col in ["nr_wyjazdu", "data", "godz_alarmu", "godz_wyjazdu", "godz_powrotu"]:
             if col in df_clean.columns:
@@ -375,8 +389,8 @@ def oblicz_kwartal(d: date) -> str:
 
 def oblicz_czas_min(godz_start: str, godz_koniec: str):
     try:
-        gs = czysc_godzine(godz_start)
-        gk = czysc_godzine(godz_koniec)
+        gs = normalizuj_godzine(godz_start)
+        gk = normalizuj_godzine(godz_koniec)
         if not gs or not gk:
             return None
         t1 = datetime.strptime(gs, "%H:%M")
@@ -549,12 +563,12 @@ if wybrana_sekcja == "➕ Nowy wyjazd":
     with st.container(border=True):
         ct1, ct2, ct3 = st.columns(3)
         with ct1:
-            godz_alarmu = st.text_input("Godzina zaalarmowania (GG:MM)", placeholder="np. 14:25", key="nowy_alarm")
+            godz_alarmu = st.text_input("Godzina zaalarmowania", placeholder="np. 0905 lub 09:05", key="nowy_alarm")
         with ct2:
-            godz_wyjazdu = st.text_input("Godzina wyjazdu (GG:MM)", value="", key="nowy_wyj")
+            godz_wyjazdu = st.text_input("Godzina wyjazdu", value="", placeholder="np. 0918 lub 09:18", key="nowy_wyj")
         with ct3:
-            godz_powrotu = st.text_input("Godzina powrotu (GG:MM)", value="", key="nowy_pow")
-        st.caption("Jeśli wpiszesz alarm i wyjazd, policzymy czas wyjazdu z remizy. Jeśli wpiszesz też powrót, policzymy czas całej akcji.")
+            godz_powrotu = st.text_input("Godzina powrotu", value="", placeholder="np. 1022 lub 10:22", key="nowy_pow")
+        st.caption("Wpisz same 4 cyfry bez dwukropka (np. 0918) — dwukropek doda się automatycznie przy zapisie. Z dwukropkiem też działa.")
 
     st.markdown('<div class="kafelek">👨‍🚒 OBSADA WOZU</div>', unsafe_allow_html=True)
     with st.container(border=True):
@@ -615,24 +629,28 @@ if wybrana_sekcja == "➕ Nowy wyjazd":
         if not nr_wyjazdu or not miejscowosc:
             st.warning("Wpisz przynajmniej numer wyjazdu i miejscowość.")
         else:
+            g_al = normalizuj_godzine(godz_alarmu)
+            g_wy = normalizuj_godzine(godz_wyjazdu)
+            g_po = normalizuj_godzine(godz_powrotu)
+
             czas_min = ""
-            if godz_wyjazdu and godz_powrotu:
-                wynik = oblicz_czas_min(godz_wyjazdu, godz_powrotu)
+            if g_wy and g_po:
+                wynik = oblicz_czas_min(g_wy, g_po)
                 if wynik is not None:
                     czas_min = wynik
 
-            czas_wyjazdu_min = oblicz_czas_min(godz_alarmu, godz_wyjazdu)
+            czas_wyjazdu_min = oblicz_czas_min(g_al, g_wy)
             pelny_rodzaj = zloz_pelny_rodzaj(rodzaj, wybrany_szczegol)
 
             nowy = pd.DataFrame([{
                 "nr_wyjazdu": nr_wyjazdu.strip(),
                 "data": data_wyjazdu.strftime("%Y-%m-%d"),
-                "godz_alarmu": godz_alarmu.strip(),
+                "godz_alarmu": g_al,
                 "miejscowosc": miejscowosc.strip(),
                 "sily_srodki": ", ".join(jednostki_z_liczba),
                 "rodzaj_zdarzenia": pelny_rodzaj,
-                "godz_wyjazdu": godz_wyjazdu.strip(),
-                "godz_powrotu": godz_powrotu.strip(),
+                "godz_wyjazdu": g_wy,
+                "godz_powrotu": g_po,
                 "czas_min": czas_min,
                 "kwartal": oblicz_kwartal(data_wyjazdu),
                 "uwagi": uwagi.strip(),
@@ -670,20 +688,22 @@ elif wybrana_sekcja == "🕒 Uzupełnij po kwartale":
         with st.form("form_uzupelnij"):
             c1, c2 = st.columns(2)
             with c1:
-                g_wyj = st.text_input("Godzina wyjazdu (GG:MM)", value=str(wiersz["godz_wyjazdu"] or ""))
+                g_wyj = st.text_input("Godzina wyjazdu", value=str(wiersz["godz_wyjazdu"] or ""), placeholder="np. 0918 lub 09:18")
             with c2:
-                g_pow = st.text_input("Godzina powrotu (GG:MM)", value=str(wiersz["godz_powrotu"] or ""))
+                g_pow = st.text_input("Godzina powrotu", value=str(wiersz["godz_powrotu"] or ""), placeholder="np. 1022 lub 10:22")
 
             if st.form_submit_button("Zapisz godziny i policz czas", type="primary", use_container_width=True):
-                minuty = oblicz_czas_min(g_wyj, g_pow)
+                g_wyj_n = normalizuj_godzine(g_wyj)
+                g_pow_n = normalizuj_godzine(g_pow)
+                minuty = oblicz_czas_min(g_wyj_n, g_pow_n)
                 if minuty is None:
-                    st.error("Wpisz godziny w formacie GG:MM (np. 18:05).")
+                    st.error("Wpisz godziny w formacie 0918 lub 09:18.")
                 else:
-                    df_wyjazdy.at[idx, "godz_wyjazdu"] = g_wyj.strip()
-                    df_wyjazdy.at[idx, "godz_powrotu"] = g_pow.strip()
+                    df_wyjazdy.at[idx, "godz_wyjazdu"] = g_wyj_n
+                    df_wyjazdy.at[idx, "godz_powrotu"] = g_pow_n
                     df_wyjazdy.at[idx, "czas_min"] = minuty
                     save_sheet("Wyjazdy", df_wyjazdy)
-                    czas_do_wyjazdu = oblicz_czas_min(wiersz["godz_alarmu"], g_wyj)
+                    czas_do_wyjazdu = oblicz_czas_min(wiersz["godz_alarmu"], g_wyj_n)
                     info_extra = f" | Czas wyjazdu od alarmu: {czas_do_wyjazdu} min" if czas_do_wyjazdu is not None else ""
                     st.success(f"Zapisano! Czas trwania akcji: {format_czas(minuty)}{info_extra}")
                     st.rerun()
@@ -923,28 +943,32 @@ elif wybrana_sekcja == "📊 Wyjazdy i Eksport":
 
             ec4, ec5, ec6 = st.columns(3)
             with ec4:
-                e_alarm = st.text_input("Godzina zaalarmowania (GG:MM)", value=str(e_row["godz_alarmu"]), key="e_alarm")
+                e_alarm = st.text_input("Godzina zaalarmowania", value=str(e_row["godz_alarmu"]), placeholder="np. 0905 lub 09:05", key="e_alarm")
             with ec5:
-                e_wyj = st.text_input("Godzina wyjazdu (GG:MM)", value=str(e_row["godz_wyjazdu"]), key="e_wyj")
+                e_wyj = st.text_input("Godzina wyjazdu", value=str(e_row["godz_wyjazdu"]), placeholder="np. 0918 lub 09:18", key="e_wyj")
             with ec6:
-                e_pow = st.text_input("Godzina powrotu (GG:MM)", value=str(e_row["godz_powrotu"]), key="e_pow")
+                e_pow = st.text_input("Godzina powrotu", value=str(e_row["godz_powrotu"]), placeholder="np. 1022 lub 10:22", key="e_pow")
 
             b1, b2 = st.columns(2)
             with b1:
                 if st.button("💾 Zapisz zmiany", type="primary", use_container_width=True):
+                    e_al_n = normalizuj_godzine(e_alarm)
+                    e_wy_n = normalizuj_godzine(e_wyj)
+                    e_po_n = normalizuj_godzine(e_pow)
+
                     czas_min = ""
-                    if e_wyj and e_pow:
-                        w = oblicz_czas_min(e_wyj, e_pow)
+                    if e_wy_n and e_po_n:
+                        w = oblicz_czas_min(e_wy_n, e_po_n)
                         if w is not None:
                             czas_min = w
                     df_wyjazdy.at[e_idx, "nr_wyjazdu"] = e_nr.strip()
                     df_wyjazdy.at[e_idx, "data"] = e_data.strftime("%Y-%m-%d")
-                    df_wyjazdy.at[e_idx, "godz_alarmu"] = e_alarm.strip()
+                    df_wyjazdy.at[e_idx, "godz_alarmu"] = e_al_n
                     df_wyjazdy.at[e_idx, "miejscowosc"] = e_miejsc.strip()
                     df_wyjazdy.at[e_idx, "sily_srodki"] = ", ".join(e_sily_lista)
                     df_wyjazdy.at[e_idx, "rodzaj_zdarzenia"] = e_rodzaj_tekst.strip()
-                    df_wyjazdy.at[e_idx, "godz_wyjazdu"] = e_wyj.strip()
-                    df_wyjazdy.at[e_idx, "godz_powrotu"] = e_pow.strip()
+                    df_wyjazdy.at[e_idx, "godz_wyjazdu"] = e_wy_n
+                    df_wyjazdy.at[e_idx, "godz_powrotu"] = e_po_n
                     df_wyjazdy.at[e_idx, "czas_min"] = czas_min
                     df_wyjazdy.at[e_idx, "kwartal"] = oblicz_kwartal(e_data)
                     df_wyjazdy.at[e_idx, "uwagi"] = e_uwagi.strip()
