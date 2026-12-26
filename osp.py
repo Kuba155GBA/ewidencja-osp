@@ -467,12 +467,15 @@ with tab5:
                 mime="text/csv"
             )
         with col_d2:
-            buf = BytesIO()
-            with pd.ExcelWriter(buf, engine="openpyxl") as writer:
-                widok.to_excel(writer, index=False, sheet_name="Wyjazdy")
-            st.download_button(
-                "📥 Pobierz jako Excel (.xlsx)",
-                data=buf.getvalue(),
-                file_name=f"wyjazdy_osp_{wybrany_q.replace(' ', '_')}.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            )
+            try:
+                buf = BytesIO()
+                with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+                    widok.to_excel(writer, index=False, sheet_name="Wyjazdy")
+                st.download_button(
+                    "📥 Pobierz jako Excel (.xlsx)",
+                    data=buf.getvalue(),
+                    file_name=f"wyjazdy_osp_{wybrany_q.replace(' ', '_')}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                )
+            except ModuleNotFoundError:
+                st.info("Eksport do Excela (.xlsx) wymaga biblioteki openpyxl. Na ten moment możesz pobierać dane jako CSV.")
