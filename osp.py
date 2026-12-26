@@ -11,15 +11,13 @@ st.set_page_config(
     layout="wide"
 )
 
-# --- MOTYW STRAŻACKI (CZARNO-CZERWONY) ---
+# --- MOTYW STRAŻACKI (CZARNO-CZERWONY, JEDNAKOWE KAFELKI) ---
 st.markdown("""
 <style>
-    /* Główne tło aplikacji */
     .stApp {
         background-color: #0d0d0d;
         color: #f5f5f5;
     }
-    /* Zakładki (Tabs) */
     .stTabs [data-baseweb="tab-list"] {
         gap: 8px;
         background-color: #161616;
@@ -38,8 +36,7 @@ st.markdown("""
         background-color: #d32f2f !important;
         color: #ffffff !important;
     }
-    /* Szary kafelek (panele standardowe) */
-    .kafelek-szary {
+    .kafelek {
         background-color: #1e1e1e;
         border: 1px solid #3a3a3a;
         border-left: 5px solid #d32f2f;
@@ -51,19 +48,6 @@ st.markdown("""
         font-weight: 700;
         font-size: 1.05rem;
     }
-    /* Czerwony kafelek z czarną czcionką (Siły i środki) */
-    .kafelek-czerwony {
-        background-color: #e53935;
-        border: 2px solid #ff5252;
-        border-radius: 10px;
-        padding: 12px 16px;
-        margin-top: 12px;
-        margin-bottom: 8px;
-        color: #000000 !important;
-        font-weight: 800;
-        font-size: 1.1rem;
-    }
-    /* Przyciski */
     .stButton > button[kind="primary"] {
         background-color: #d32f2f !important;
         color: #ffffff !important;
@@ -74,7 +58,6 @@ st.markdown("""
     .stButton > button[kind="primary"]:hover {
         background-color: #b71c1c !important;
     }
-    /* Nagłówki i etykiety */
     h1, h2, h3, label, .stMarkdown p {
         color: #f5f5f5;
     }
@@ -118,6 +101,78 @@ RODZAJE_ZDARZEN = [
     "ZAB - Zabezpieczenie rejonu (KP PSP)",
     "C / INNE - Ćwiczenia / inne"
 ]
+
+# --- PEŁNA BAZA MIEJSCOWYCH ZAGROŻEŃ ---
+SZCZEGOLY_MZ = [
+    # Wiatr i pogoda
+    "Usunięcie powalonego drzewa z drogi lub posesji",
+    "Usunięcie połamanych konarów zwisających nad ciągiem komunikacyjnym",
+    "Zabezpieczenie zerwanego dachu budynku",
+    "Usunięcie uszkodzonych elementów konstrukcyjnych grożących upadkiem (np. rynny, blachy, reklamy)",
+    "Zabezpieczenie zerwanej lub zwisającej linii energetycznej",
+    "Usunięcie nawisów śnieżnych i sopli z dachu",
+    "Odśnieżanie dachu obiektu wielkopowierzchniowego",
+    # Woda i powodzie
+    "Wypompowanie wody z zalanej piwnicy lub budynku",
+    "Wypompowanie wody z zalanej drogi lub posesji",
+    "Udrażnianie zatkanych przepustów i studzienek kanalizacyjnych",
+    "Umacnianie i podwyższanie wałów przeciwpowodziowych workami z piaskiem",
+    "Ewakuacja ludności oraz mienia z terenów zagrożonych powodzią",
+    # Transport i komunikacja
+    "Zabezpieczenie miejsca wypadku lub kolizji drogowej",
+    "Uwolnienie osoby poszkodowanej zakleszczonej w pojeździe (użycie narzędzi hydraulicznych)",
+    "Neutralizacja i sorpcja wycieków płynów eksploatacyjnych z jezdni",
+    "Działania ratownicze podczas wypadku kolejowego lub wykolejenia pociągu",
+    "Zabezpieczenie miejsca zdarzenia w transporcie lotniczym",
+    # Ratownictwo wodne i lodowe
+    "Podjęcie osoby tonącej z wody",
+    "Podjęcie osoby, pod którą załamał się lód",
+    "Poszukiwanie osoby zaginionej na akwenie wodnym (z łodzi lub przez grupę nurkową)",
+    "Wydobycie zatopionego pojazdu lub obiektu z wody",
+    # Chemia, ekologia i instalacje
+    "Uszczelnienie wycieku substancji niebezpiecznej ze zbiornika lub cysterny",
+    "Likwidacja skażenia chemicznego lub biologicznego",
+    "Neutralizacja plamy substancji ropopochodnej na rzece lub zbiorniku wodnym",
+    "Zabezpieczenie miejsca rozszczelnienia gazociągu lub sieci ciepłowniczej",
+    "Pomiar stężenia tlenku węgla (czadu) lub innych gazów w budynku",
+    # Budownictwo i ziemia
+    "Przeszukiwanie gruzowiska po zawaleniu się budynku",
+    "Stabilizacja naruszonej konstrukcji obiektu budowlanego",
+    "Działania po osunięciu się mas ziemnych",
+    # Działania medyczne i pomocnicze
+    "Udzielenie kwalifikowanej pierwszej pomocy (KPP) w izolowanym zdarzeniu medycznym (brak wolnego ZRM)",
+    "Prowadzenie resuscytacji krążeniowo-oddechowej (RKO) i użycie defibrylatora AED",
+    "Pomoc Zespołowi Ratownictwa Medycznego w zniesieniu i transporcie pacjenta do karetki",
+    "Siłowe otwarcie mieszkania (na wniosek Policji lub ZRM w celu ratowania życia)",
+    "Zabezpieczenie lądowiska dla śmigłowca Lotniczego Pogotowia Ratunkowego (LPR)",
+    "Poszukiwanie osoby zaginionej w terenie otwartym lub leśnym",
+    "Usunięcie gniazda owadów błonkoskrzydłych (os, szerszeni) stwarzającego zagrożenie",
+    "Uwolnienie lub ratowanie uwięzionego zwierzęcia (np. z studni, bagna, lodu)",
+]
+
+SZCZEGOLY_POZAR = [
+    "Pożar suchych traw / nieużytków",
+    "Pożar sadzy w kominie",
+    "Pożar budynku mieszkalnego",
+    "Pożar budynku gospodarczego (stodoła / obora / garaż)",
+    "Pożar lasu / ściółki leśnej",
+    "Pożar samochodu / pojazdu",
+    "Pożar śmieci / kontenera / wysypiska",
+    "Pożar słomy / balotów / zboża na pniu",
+    "Pożar budynku użyteczności publicznej",
+    "Pożar obiektu przemysłowego / magazynowego",
+    "Pożar instalacji fotowoltaicznej",
+    "Inny pożar",
+]
+
+SZCZEGOLY_ZAB = [
+    "Zabezpieczenie rejonu operacyjnego KP PSP w Sokółce",
+    "Zabezpieczenie rejonu na czas działań w JRG Sokółka",
+    "Zabezpieczenie imprezy masowej / uroczystości",
+    "Inne zabezpieczenie rejonu",
+]
+
+WSZYSTKIE_SZCZEGOLY = list(dict.fromkeys(SZCZEGOLY_MZ + SZCZEGOLY_POZAR + SZCZEGOLY_ZAB))
 
 NAJCZESCIEJ_UZYWANE = [
     "OSP KSRG Rozedranka Stara",
@@ -188,7 +243,6 @@ DOMYSLNE_JEDNOSTKI = [
 ]
 
 def posortuj_jednostki(lista: list) -> list:
-    """Umieszcza 3 najczęściej używane jednostki na samej górze listy rozwijanej."""
     unikalne = sorted(list(set([str(x).strip() for x in lista if str(x).strip()])))
     top = [x for x in NAJCZESCIEJ_UZYWANE if x in unikalne]
     reszta = [x for x in unikalne if x not in top]
@@ -287,6 +341,25 @@ def parse_sily_srodki(sily_str: str) -> dict:
             wynik[elem] = 1
     return wynik
 
+def pobierz_liste_szczegolow(rodzaj: str) -> list:
+    if rodzaj.startswith("MZ"):
+        return SZCZEGOLY_MZ
+    elif rodzaj.startswith("P"):
+        return SZCZEGOLY_POZAR
+    elif rodzaj.startswith("ZAB"):
+        return SZCZEGOLY_ZAB
+    elif rodzaj.startswith("AF"):
+        return WSZYSTKIE_SZCZEGOLY
+    return []
+
+def zloz_pelny_rodzaj(rodzaj: str, szczegol: str) -> str:
+    szczegol = str(szczegol or "").strip()
+    if not szczegol:
+        return rodzaj
+    if rodzaj.startswith("AF"):
+        return f"{rodzaj} (według zgłoszenia: {szczegol} — po dojeździe pierwszych służb brak zagrożenia)"
+    return f"{rodzaj} ({szczegol})"
+
 # --- WCZYTANIE DANYCH ---
 df_strazacy = read_sheet("Strazacy", ["imie_nazwisko"])
 df_strazacy = df_strazacy[df_strazacy["imie_nazwisko"].astype(str).str.strip() != ""]
@@ -322,20 +395,53 @@ tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
 with tab1:
     sugerowany_nr = podpowiedz_kolejny_numer(df_wyjazdy)
 
-    # PANEL 1: Dane podstawowe (szary kafelek)
-    st.markdown('<div class="kafelek-szary">📋 DANE PODSTAWOWE ZDARZENIA</div>', unsafe_allow_html=True)
+    # PANEL 1: Dane podstawowe
+    st.markdown('<div class="kafelek">📋 DANE PODSTAWOWE ZDARZENIA</div>', unsafe_allow_html=True)
     with st.container(border=True):
         col1, col2 = st.columns(2)
         with col1:
             nr_wyjazdu = st.text_input("Numer wyjazdu", value=sugerowany_nr, key="nowy_nr")
             data_wyjazdu = st.date_input("Data", value=date.today(), key="nowy_data")
-            rodzaj = st.selectbox("Rodzaj zdarzenia", options=RODZAJE_ZDARZEN, key="nowy_rodzaj")
         with col2:
             miejscowosc = st.text_input("Miejscowość", key="nowy_miejsc")
             uwagi = st.text_input("Uwagi (opcjonalnie)", key="nowy_uwagi")
 
-    # PANEL 2: Czasy (szary kafelek)
-    st.markdown('<div class="kafelek-szary">⏱️ CZASY (ALARM / WYJAZD / POWRÓT)</div>', unsafe_allow_html=True)
+        # Rodzaj zdarzenia + obok kafelek ze szczegółami
+        cr1, cr2 = st.columns(2)
+        with cr1:
+            rodzaj = st.selectbox("Rodzaj zdarzenia", options=RODZAJE_ZDARZEN, key="nowy_rodzaj")
+        with cr2:
+            lista_sz = pobierz_liste_szczegolow(rodzaj)
+            wybrany_szczegol = ""
+            if lista_sz:
+                etykieta = "Według zgłoszenia (alarm fałszywy):" if rodzaj.startswith("AF") else f"Szczegół ({rodzaj.split(' - ')[0]}):"
+                tryb = st.radio(
+                    f"Sposób wpisania ({etykieta})",
+                    ["Wybierz z listy", "Wpisz własne"],
+                    horizontal=True,
+                    key=f"tryb_sz_{rodzaj}"
+                )
+                if tryb == "Wybierz z listy":
+                    wybrany_szczegol = st.selectbox(
+                        etykieta,
+                        options=[""] + lista_sz,
+                        index=0,
+                        placeholder="Scrolluj lub zacznij wpisywać...",
+                        key=f"sz_lista_{rodzaj}"
+                    )
+                else:
+                    wybrany_szczegol = st.text_input(
+                        f"Wpisz własny opis ({etykieta})",
+                        placeholder="Np. konkretny rodzaj zdarzenia...",
+                        key=f"sz_wlasny_{rodzaj}"
+                    )
+                if rodzaj.startswith("AF") and wybrany_szczegol:
+                    st.caption(f"Zapisze się jako: *według zgłoszenia: {wybrany_szczegol} — po dojeździe pierwszych służb brak zagrożenia*")
+            else:
+                wybrany_szczegol = st.text_input("Opis ćwiczeń / inne (opcjonalnie)", key="sz_inne")
+
+    # PANEL 2: Czasy
+    st.markdown('<div class="kafelek">⏱️ CZASY (ALARM / WYJAZD / POWRÓT)</div>', unsafe_allow_html=True)
     with st.container(border=True):
         ct1, ct2, ct3 = st.columns(3)
         with ct1:
@@ -346,8 +452,8 @@ with tab1:
             godz_powrotu = st.text_input("Godzina powrotu (GG:MM)", value="", key="nowy_pow")
         st.caption("Jeśli wpiszesz alarm i wyjazd, policzymy czas wyjazdu z remizy. Jeśli wpiszesz też powrót, policzymy czas całej akcji.")
 
-    # PANEL 3: Obsada wozu (NAJPIERW obsada!)
-    st.markdown('<div class="kafelek-szary">👨‍🚒 OBSADA WOZU</div>', unsafe_allow_html=True)
+    # PANEL 3: Obsada wozu
+    st.markdown('<div class="kafelek">👨‍🚒 OBSADA WOZU</div>', unsafe_allow_html=True)
     with st.container(border=True):
         obsada = st.multiselect(
             "Wybierz strażaków jadących na akcję:",
@@ -356,8 +462,8 @@ with tab1:
             key="nowy_obsada"
         )
 
-    # PANEL 4: Siły i środki (CZERWONY kafelek z CZARNĄ czcionką!)
-    st.markdown('<div class="kafelek-czerwony">🚒 SIŁY I ŚRODKI NA MIEJSCU ZDARZENIA</div>', unsafe_allow_html=True)
+    # PANEL 4: Siły i środki
+    st.markdown('<div class="kafelek">🚒 SIŁY I ŚRODKI NA MIEJSCU ZDARZENIA</div>', unsafe_allow_html=True)
     with st.container(border=True):
         wybrane_jednostki = st.multiselect(
             "Wpisz siły i środki",
@@ -414,15 +520,15 @@ with tab1:
                     czas_min = wynik
 
             czas_wyjazdu_min = oblicz_czas_min(godz_alarmu, godz_wyjazdu)
-            sily_tekst = ", ".join(jednostki_z_liczba)
+            pelny_rodzaj = zloz_pelny_rodzaj(rodzaj, wybrany_szczegol)
 
             nowy = pd.DataFrame([{
                 "nr_wyjazdu": nr_wyjazdu.strip(),
                 "data": data_wyjazdu.strftime("%Y-%m-%d"),
                 "godz_alarmu": godz_alarmu.strip(),
                 "miejscowosc": miejscowosc.strip(),
-                "sily_srodki": sily_tekst,
-                "rodzaj_zdarzenia": rodzaj,
+                "sily_srodki": ", ".join(jednostki_z_liczba),
+                "rodzaj_zdarzenia": pelny_rodzaj,
                 "godz_wyjazdu": godz_wyjazdu.strip(),
                 "godz_powrotu": godz_powrotu.strip(),
                 "czas_min": czas_min,
@@ -441,7 +547,7 @@ with tab1:
 
 # --- ZAKŁADKA 2: UZUPEŁNIANIE PO KWARTALE ---
 with tab2:
-    st.markdown('<div class="kafelek-szary">🕒 WYJAZDY BEZ WPISANEJ GODZINY POWROTU</div>', unsafe_allow_html=True)
+    st.markdown('<div class="kafelek">🕒 WYJAZDY BEZ WPISANEJ GODZINY POWROTU</div>', unsafe_allow_html=True)
     brakujace = df_wyjazdy[
         df_wyjazdy["godz_powrotu"].isna() | (df_wyjazdy["godz_powrotu"].astype(str).str.strip() == "")
     ]
@@ -482,7 +588,7 @@ with tab2:
 
 # --- ZAKŁADKA 3: RANKINGI ---
 with tab3:
-    st.markdown('<div class="kafelek-szary">🏆 STATYSTYKI I RANKINGI</div>', unsafe_allow_html=True)
+    st.markdown('<div class="kafelek">🏆 STATYSTYKI I RANKINGI</div>', unsafe_allow_html=True)
     if df_wyjazdy.empty:
         st.info("Brak zapisanych wyjazdów do wygenerowania rankingów.")
     else:
@@ -493,8 +599,10 @@ with tab3:
         if wybrany_qr != "Wszystkie":
             dane_r = dane_r[dane_r["kwartal"] == wybrany_qr]
 
+        # Podział na główne kategorie (MZ, P, AF, ZAB, C/INNE)
         st.markdown("### 📊 Wyjazdy według kategorii")
-        kategorie_count = dane_r["rodzaj_zdarzenia"].fillna("Brak").value_counts().reset_index()
+        kat_glowne = dane_r["rodzaj_zdarzenia"].fillna("Brak").apply(lambda x: str(x).split(" (")[0])
+        kategorie_count = kat_glowne.value_counts().reset_index()
         kategorie_count.columns = ["Kategoria zdarzenia", "Liczba wyjazdów"]
         st.dataframe(kategorie_count, use_container_width=True, hide_index=True)
 
@@ -531,17 +639,17 @@ with tab3:
             st.markdown("### ⏱️ Ranking: najwięcej czasu na akcji")
             if suma_minut_strazak:
                 df_rank_czas = pd.DataFrame([
-                    {"Strażak": k, "Minuty": v, "Czas łączny": format_czas(v)}
+                    {"Strażak": k, "Czas na akcjach": format_czas(v)}
                     for k, v in sorted(suma_minut_strazak.items(), key=lambda x: x[1], reverse=True)
                 ])
                 df_rank_czas.insert(0, "Miejsce", range(1, len(df_rank_czas) + 1))
                 st.dataframe(df_rank_czas, use_container_width=True, hide_index=True)
             else:
-                st.info("Brak policzonych minut.")
+                st.info("Brak policzonego czasu.")
 
 # --- ZAKŁADKA 4: BAZA STRAŻAKÓW ---
 with tab4:
-    st.markdown('<div class="kafelek-szary">👨‍🚒 BAZA STRAŻAKÓW (IMIĘ I NAZWISKO)</div>', unsafe_allow_html=True)
+    st.markdown('<div class="kafelek">👨‍🚒 BAZA STRAŻAKÓW (IMIĘ I NAZWISKO)</div>', unsafe_allow_html=True)
     with st.form("form_strazak", clear_on_submit=True):
         nowy_strazak = st.text_input("Imię i nazwisko")
         if st.form_submit_button("Dodaj do bazy", type="primary"):
@@ -573,7 +681,7 @@ with tab4:
 
 # --- ZAKŁADKA 5: BAZA JEDNOSTEK ---
 with tab5:
-    st.markdown('<div class="kafelek-czerwony">🚒 BAZA SIŁ I ŚRODKÓW (JEDNOSTKI I SŁUŻBY)</div>', unsafe_allow_html=True)
+    st.markdown('<div class="kafelek">🚒 BAZA SIŁ I ŚRODKÓW (JEDNOSTKI I SŁUŻBY)</div>', unsafe_allow_html=True)
 
     if st.button("🔄 Przywróć oficjalną listę (KP PSP Sokółka + służby)"):
         df_reset = pd.DataFrame({"nazwa_jednostki": sorted(list(set(DOMYSLNE_JEDNOSTKI)))})
@@ -612,27 +720,24 @@ with tab5:
 
 # --- ZAKŁADKA 6: WYJAZDY, EDYCJA, USUWANIE I EKSPORT ---
 with tab6:
-    st.markdown('<div class="kafelek-szary">📊 ZESTAWIENIE WYJAZDÓW</div>', unsafe_allow_html=True)
+    st.markdown('<div class="kafelek">📊 ZESTAWIENIE WYJAZDÓW</div>', unsafe_allow_html=True)
     if df_wyjazdy.empty:
         st.info("Brak zapisanych wyjazdów.")
     else:
         if st.session_state["edit_idx"] is not None and st.session_state["edit_idx"] in df_wyjazdy.index:
             e_idx = st.session_state["edit_idx"]
             e_row = df_wyjazdy.loc[e_idx]
-            st.markdown(f'<div class="kafelek-czerwony">✏️ EDYCJA WYJAZDU: {e_row["nr_wyjazdu"]}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="kafelek">✏️ EDYCJA WYJAZDU: {e_row["nr_wyjazdu"]}</div>', unsafe_allow_html=True)
 
             ec1, ec2, ec3 = st.columns(3)
             with ec1:
                 e_nr = st.text_input("Numer wyjazdu", value=str(e_row["nr_wyjazdu"]), key="e_nr")
                 e_data = st.date_input("Data", value=parse_date_safe(e_row["data"]), key="e_data")
-                akt_rodzaj = str(e_row["rodzaj_zdarzenia"])
-                r_index = RODZAJE_ZDARZEN.index(akt_rodzaj) if akt_rodzaj in RODZAJE_ZDARZEN else 0
-                e_rodzaj = st.selectbox("Rodzaj zdarzenia", options=RODZAJE_ZDARZEN, index=r_index, key="e_rodzaj")
             with ec2:
-                e_alarm = st.text_input("Godzina zaalarmowania (GG:MM)", value=str(e_row["godz_alarmu"]), key="e_alarm")
                 e_miejsc = st.text_input("Miejscowość", value=str(e_row["miejscowosc"]), key="e_miejsc")
-            with ec3:
                 e_uwagi = st.text_input("Uwagi", value=str(e_row["uwagi"]), key="e_uwagi")
+            with ec3:
+                e_rodzaj_tekst = st.text_input("Rodzaj zdarzenia (pełny opis)", value=str(e_row["rodzaj_zdarzenia"]), key="e_rodzaj")
 
             akt_obsada = [o.strip() for o in str(e_row["obsada"] or "").split(",") if o.strip()]
             wszystkie_opcje = sorted(list(set(lista_strazakow + akt_obsada)))
@@ -661,10 +766,12 @@ with tab6:
                         )
                         e_sily_lista.append(f"{jed} ({e_ilosc})")
 
-            ec4, ec5 = st.columns(2)
+            ec4, ec5, ec6 = st.columns(3)
             with ec4:
-                e_wyj = st.text_input("Godzina wyjazdu (GG:MM)", value=str(e_row["godz_wyjazdu"]), key="e_wyj")
+                e_alarm = st.text_input("Godzina zaalarmowania (GG:MM)", value=str(e_row["godz_alarmu"]), key="e_alarm")
             with ec5:
+                e_wyj = st.text_input("Godzina wyjazdu (GG:MM)", value=str(e_row["godz_wyjazdu"]), key="e_wyj")
+            with ec6:
                 e_pow = st.text_input("Godzina powrotu (GG:MM)", value=str(e_row["godz_powrotu"]), key="e_pow")
 
             b1, b2 = st.columns(2)
@@ -680,7 +787,7 @@ with tab6:
                     df_wyjazdy.at[e_idx, "godz_alarmu"] = e_alarm.strip()
                     df_wyjazdy.at[e_idx, "miejscowosc"] = e_miejsc.strip()
                     df_wyjazdy.at[e_idx, "sily_srodki"] = ", ".join(e_sily_lista)
-                    df_wyjazdy.at[e_idx, "rodzaj_zdarzenia"] = e_rodzaj
+                    df_wyjazdy.at[e_idx, "rodzaj_zdarzenia"] = e_rodzaj_tekst.strip()
                     df_wyjazdy.at[e_idx, "godz_wyjazdu"] = e_wyj.strip()
                     df_wyjazdy.at[e_idx, "godz_powrotu"] = e_pow.strip()
                     df_wyjazdy.at[e_idx, "czas_min"] = czas_min
